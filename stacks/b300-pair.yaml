@@ -1,0 +1,13 @@
+# Two models on one B300 node behind one gateway.
+name: b300-pair
+partition: hackathon
+node: dgx11                       # all jobs (gateway + models) pinned here
+gateway:
+  port: 18080                     # OpenAI-compatible endpoint
+  prometheus_port: 19090
+  grafana_port: 13000
+  api_key: true                   # generate a bearer key (state/<stack>/api_key)
+deployments:
+  - configs/qwen3.8-27b.yaml
+  - configs/deepseek-v4.1-flash.yaml
+  - configs/mimo-v2.6-flash.yaml
