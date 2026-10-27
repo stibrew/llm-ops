@@ -1,0 +1,12 @@
+extends: default
+rules:
+  line-length: {max: 140}
+  comments: {min-spaces-from-content: 1}
+  document-start: disable
+  truthy: {check-keys: false}
+ignore: |
+  .venv/
+  hints/
+  store/
+  state/
+  tmp/

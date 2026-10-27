@@ -1,0 +1,48 @@
+# --- Large artifacts: weights, container images, compile caches (rebuild with scripts/import-images.sh + hf download)
+/store/
+
+# --- Runtime state: rendered jobs, registry, gateway config, logs, and SECRETS (api_key, grafana password)
+/state/
+
+# --- Scratch: enroot rootfs/caches, pip cache, download logs
+/tmp/
+
+# --- Upstream llm-d checkout (reference only)
+/hints/
+
+# --- Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Secrets and local overrides (never commit)
+.env
+.env.*
+*.pem
+*.key
+api_key
+*_password
+*token*
+
+# --- Slurm / editors / OS
+slurm-*.out
+*.swp
+*~
+.idea/
+.vscode/
+.DS_Store
+
+# --- Local notes and results (not needed to run anything)
+/INSPIRATION.md
+/docs/
+/output/

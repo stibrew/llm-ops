@@ -1,0 +1,3 @@
+#!/bin/bash
+# Convenience wrapper: ./dlm.sh <command> ...
+cd "$(dirname "$0")" && exec .venv/bin/python -m dlm "$@"
