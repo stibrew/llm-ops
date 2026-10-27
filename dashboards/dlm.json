@@ -1,0 +1,440 @@
+{
+ "uid": "dlm",
+ "title": "dlm - LLM serving",
+ "schemaVersion": 39,
+ "refresh": "10s",
+ "time": {
+  "from": "now-1h",
+  "to": "now"
+ },
+ "templating": {
+  "list": [
+   {
+    "name": "model",
+    "type": "query",
+    "datasource": {
+     "type": "prometheus",
+     "uid": "prometheus"
+    },
+    "query": "label_values(up{job=\"engines\"}, model)",
+    "includeAll": true,
+    "multi": true,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    },
+    "refresh": 2
+   }
+  ]
+ },
+ "panels": [
+  {
+   "type": "stat",
+   "title": "Replicas up",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 3
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (model) (up{job=\"engines\",model=~\"$model\"})",
+     "legendFormat": "{{model}}"
+    }
+   ],
+   "options": {
+    "textMode": "value_and_name",
+    "colorMode": "background"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Output tokens/s",
+   "gridPos": {
+    "x": 0,
+    "y": 3,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (model) (rate(sglang:generation_tokens_total{model=~\"$model\"}[1m]) or rate(vllm:generation_tokens_total{model=~\"$model\"}[1m]))",
+     "legendFormat": "{{model}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Prompt tokens/s",
+   "gridPos": {
+    "x": 12,
+    "y": 3,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (model) (rate(sglang:prompt_tokens_total{model=~\"$model\"}[1m]) or rate(vllm:prompt_tokens_total{model=~\"$model\"}[1m]))",
+     "legendFormat": "{{model}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "TTFT p50 / p95",
+   "gridPos": {
+    "x": 0,
+    "y": 11,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "histogram_quantile(0.5, sum by (le, model) (rate(sglang:time_to_first_token_seconds_bucket{model=~\"$model\"}[1m]) or rate(vllm:time_to_first_token_seconds_bucket{model=~\"$model\"}[1m])))",
+     "legendFormat": "p50 {{model}}"
+    },
+    {
+     "refId": "B",
+     "expr": "histogram_quantile(0.95, sum by (le, model) (rate(sglang:time_to_first_token_seconds_bucket{model=~\"$model\"}[1m]) or rate(vllm:time_to_first_token_seconds_bucket{model=~\"$model\"}[1m])))",
+     "legendFormat": "p95 {{model}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Per-user decode speed (1 / ITL p50)",
+   "gridPos": {
+    "x": 12,
+    "y": 11,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "1 / histogram_quantile(0.5, sum by (le, model) (rate(sglang:inter_token_latency_seconds_bucket{model=~\"$model\"}[1m]) or rate(vllm:inter_token_latency_seconds_bucket{model=~\"$model\"}[1m])))",
+     "legendFormat": "{{model}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Inter-token latency p95",
+   "gridPos": {
+    "x": 0,
+    "y": 19,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "histogram_quantile(0.95, sum by (le, model) (rate(sglang:inter_token_latency_seconds_bucket{model=~\"$model\"}[1m]) or rate(vllm:inter_token_latency_seconds_bucket{model=~\"$model\"}[1m])))",
+     "legendFormat": "{{model}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Running requests",
+   "gridPos": {
+    "x": 12,
+    "y": 19,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sglang:num_running_reqs{model=~\"$model\"} or vllm:num_requests_running{model=~\"$model\"}",
+     "legendFormat": "{{model}} r{{replica}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Queued requests",
+   "gridPos": {
+    "x": 0,
+    "y": 27,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sglang:num_queue_reqs{model=~\"$model\"} or vllm:num_requests_waiting{model=~\"$model\"}",
+     "legendFormat": "{{model}} r{{replica}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "KV cache usage",
+   "gridPos": {
+    "x": 12,
+    "y": 27,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sglang:token_usage{model=~\"$model\"} or vllm:kv_cache_usage_perc{model=~\"$model\"}",
+     "legendFormat": "{{model}} r{{replica}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Prefix cache hit rate",
+   "gridPos": {
+    "x": 0,
+    "y": 35,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sglang:cache_hit_rate{model=~\"$model\"} or (sum by (model) (rate(vllm:prefix_cache_hits_total{model=~\"$model\"}[1m])) / sum by (model) (rate(vllm:prefix_cache_queries_total{model=~\"$model\"}[1m])))",
+     "legendFormat": "{{model}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Speculative accept length",
+   "gridPos": {
+    "x": 12,
+    "y": 35,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sglang:spec_accept_length{model=~\"$model\"} or (1 + sum by (model) (rate(vllm:spec_decode_num_accepted_tokens_total{model=~\"$model\"}[1m])) / sum by (model) (rate(vllm:spec_decode_num_drafts_total{model=~\"$model\"}[1m])))",
+     "legendFormat": "{{model}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "GPU utilization",
+   "gridPos": {
+    "x": 0,
+    "y": 43,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "dlm_gpu_utilization_gpu{model=~\"$model\"}",
+     "legendFormat": "{{node}} gpu{{gpu}} ({{model}})"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "GPU memory used",
+   "gridPos": {
+    "x": 12,
+    "y": 43,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "decmbytes"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "dlm_gpu_memory_used{model=~\"$model\"}",
+     "legendFormat": "{{node}} gpu{{gpu}} ({{model}})"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "GPU power",
+   "gridPos": {
+    "x": 0,
+    "y": 51,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "watt"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "dlm_gpu_power_draw{model=~\"$model\"}",
+     "legendFormat": "{{node}} gpu{{gpu}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "GPU temperature",
+   "gridPos": {
+    "x": 12,
+    "y": 51,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "celsius"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "dlm_gpu_temperature_gpu{model=~\"$model\"}",
+     "legendFormat": "{{node}} gpu{{gpu}}"
+    }
+   ]
+  }
+ ]
+}
