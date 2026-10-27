@@ -1,0 +1,56 @@
+# Qwen3.8-27B: dense 27.8B, BF16 (55.6 GB), hybrid GDN/GQA attention, vision, 1 MTP layer.
+# Start point: SGLang cookbook B300/GB300 BF16 recipe, minus the lossy fp8 KV cache
+# (that one is a sweep option and must pass the quality gate).
+name: qwen3.8-27b
+model: Qwen/Qwen3.8-27B
+revision: 1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0
+served_name: qwen3.8-27b
+
+slurm:
+  gpus: 2
+  cpus: 32
+  mem: 256G
+
+engine: sglang                    # sglang | vllm
+
+serving:
+  tp: 2                           # GPUs per replica
+  replicas: 1                     # replicas * tp must equal slurm.gpus
+  context_length: 262144          # model max (native)
+  kv_cache_dtype: auto            # auto = model dtype (lossless); fp8 is lossy
+  mem_fraction: 0.85
+  prefix_cache: true
+  chunked_prefill_tokens: 2048
+  cpu_kv_offload: false           # sglang hicache / vllm native offload
+  speculative:
+    enabled: true
+    method: mtp                   # model ships MTP head -> EAGLE/NEXTN in sglang, mtp in vllm
+    num_tokens: 3
+  extra_args:
+    sglang: [--trust-remote-code, --reasoning-parser, qwen3, --tool-call-parser, qwen3_coder]
+    vllm: [--trust-remote-code, --reasoning-parser, qwen3, --enable-auto-tool-choice, --tool-call-parser, qwen3_coder]
+
+gateway:
+  max_concurrency: null           # null = no gateway cap (engine limits apply)
+
+slo:
+  min_user_tok_s: 30
+  ttft_p95_s: 2.0
+  min_users: 3
+
+bench:
+  concurrency: [1, 3, 8, 16, 32]
+  input_len: 2048
+  output_len: 512
+  prompts_per_level: 8           # num_prompts = max(32, concurrency * this)
+  quality:                        # sglang.test.run_eval (built into the image), greedy decoding
+    evals: [gsm8k]                # mmlu needs the sgl-eval package, which the official image does not ship
+    num_examples: 400
+    max_drop_pct: 1.0
+    extra_args: [--chat-template-kwargs, '{"enable_thinking": false}', --max-tokens, "1024"]
+
+sweep:
+  engine: [sglang]                # add vllm once its image is imported (scripts/import-images.sh)
+  serving.tp: [1, 2]
+  serving.speculative.enabled: [false, true]
+  serving.kv_cache_dtype: [auto, fp8]

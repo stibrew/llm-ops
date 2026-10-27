@@ -1,0 +1,66 @@
+# MiMo-V2.6-Flash-RL: 309B MoE (15B active, 256 experts top-8), MXFP4 experts + BF16 router (178 GB),
+# hybrid sliding-window/global attention, omnimodal. Ships its own DFlash drafter in dflash/.
+# Start point: SGLang cookbook B300 "balanced" Flash recipe (verified, TP=EP=4) run on 2 GPUs
+# (weights are ~89 GB/GPU at TP2, the rest of the node is taken by qwen + deepseek).
+name: mimo-v2.6-flash
+model: XiaomiMiMo/MiMo-V2.6-Flash-RL
+revision: dcd3fd83fb181622fbc606fbb1709901982a62c2
+served_name: mimo-v2.6-flash
+
+slurm:
+  gpus: 2
+  cpus: 32
+  mem: 256G
+
+engine: sglang
+
+env:
+  # DFlash verifies 8 tokens/request, so decode CUDA graphs at bs=64 dispatch 512 tokens per rank;
+  # DeepEP's low-latency buffer defaults to 128 (max 1024).
+  SGLANG_DEEPEP_NUM_MAX_DISPATCH_TOKENS_PER_RANK: "512"
+
+serving:
+  tp: 2
+  ep: 2
+  replicas: 1
+  context_length: 1048576         # model max; KV pool (~3.3M tokens) holds ~3 full-length requests
+  kv_cache_dtype: auto
+  mem_fraction: 0.6               # cookbook value (leaves room for encoders + DFlash drafter)
+  prefix_cache: true
+  chunked_prefill_tokens: 49152
+  cpu_kv_offload: false
+  speculative:
+    enabled: true
+    method: dflash
+    num_tokens: 8
+  extra_args:
+    sglang: [--trust-remote-code, --moe-runner-backend, deep_gemm, --moe-a2a-backend, deepep, --deepep-mode, auto,
+             --moe-dense-tp-size, "1", --enable-dp-lm-head, --enable-cache-report, --page-size, "1",
+             --cuda-graph-max-bs-decode, "64", --max-running-requests, "64", --swa-full-tokens-ratio, "0.03",
+             --max-prefill-tokens, "65536", --attention-backend, fa4, --cuda-graph-backend-prefill=disabled,
+             --mm-enable-dp-encoder, --mm-attention-backend, fa4, --reasoning-parser, mimo, --tool-call-parser, mimo]
+    vllm: [--trust-remote-code]
+
+gateway:
+  max_concurrency: null           # null = no gateway cap (engine limits apply)
+
+slo:
+  min_user_tok_s: 30
+  ttft_p95_s: 2.0
+  min_users: 3
+
+bench:
+  concurrency: [1, 3, 8, 16, 32]
+  input_len: 2048
+  output_len: 512
+  prompts_per_level: 8
+  quality:                        # sglang.test.run_eval (built into the image), greedy decoding
+    evals: [gsm8k]
+    num_examples: 400
+    max_drop_pct: 1.0
+    extra_args: [--chat-template-kwargs, '{"enable_thinking": false}', --max-tokens, "1024"]
+
+sweep:
+  engine: [sglang]                # add vllm once its image is imported
+  serving.speculative.enabled: [false, true]
+  serving.cpu_kv_offload: [false, true]
