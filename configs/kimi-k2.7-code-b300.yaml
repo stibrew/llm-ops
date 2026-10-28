@@ -1,7 +1,7 @@
 # Kimi-K2.7-Code: 1T MoE (384 experts, 64 heads, MLA), INT4 experts via compressed-tensors (595 GB), vision.
 # Start point: SGLang cookbook B300 recipe (tokenspeed_mla attention + fp8 KV), but TP4 like its GB300 cell
 # (same 288 GB/GPU) instead of TP8, so it shares the node. No MTP layers -> no speculative decoding.
-name: kimi-k2.7-code
+name: kimi-k2.7-code-b300
 model: moonshotai/Kimi-K2.7-Code
 revision: 74797c9c62378b951a1f6fcf5c4631024e9b8bef
 served_name: kimi-k2.7-code

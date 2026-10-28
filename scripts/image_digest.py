@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Print a provenance record for an imported image: registry digest of the tag, file size, time.
 image_digest.py docker.io prom/prometheus v3.15.0 store/images/prometheus.sqsh
 """

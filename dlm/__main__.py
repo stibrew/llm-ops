@@ -1,7 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """dlm CLI.
 
-dlm render stacks/b300-pair.yaml   write gateway + model sbatch scripts to state/jobs/
-dlm sweep  configs/<model>.yaml    write a benchmark sweep sbatch to state/sweeps/<model>/
+dlm render stacks/b300-dgx.yaml    write gateway + model sbatch scripts to state/jobs/
+dlm sweep  configs/<model>.yaml stacks/<stack>.yaml
+                                   write a benchmark sweep sbatch (Slurm settings from the stack)
 dlm status                         gateway endpoint, registered replicas, health
 dlm pick   output/<sweep-run>      re-score a finished sweep (e.g. after changing slo:)
 """
@@ -13,22 +15,30 @@ import urllib.request
 from . import GATEWAY, REGISTRY, ROOT
 
 
+def submit(f):
+    """sbatch command line for a rendered script; asks for a wall time unless the stack set one."""
+    timed = "\n#SBATCH --time=" in f.read_text()
+    return f"sbatch {'' if timed else '--time=<walltime> '}{f.relative_to(ROOT)}"
+
+
 def cmd_render(stack):
     from .render import render_stack
 
     files, gpus, warnings = render_stack(stack)
     for w in warnings:
         print(f"WARNING: {w}")
-    print(f"Rendered ({gpus} GPUs total). Submit, choosing your own wall time:")
+    print(f"Rendered ({gpus} GPUs total). Submit:")
     for f in files:
-        print(f"  sbatch --time=<walltime> {f.relative_to(ROOT)}")
+        print(f"  {submit(f)}")
     print(f"API key: {(GATEWAY / 'api_key').relative_to(ROOT)}   then: ./dlm.sh status")
 
 
-def cmd_sweep(cfg):
-    from .render import render_sweep
+def cmd_sweep(cfg, stack):
+    from .config import load_yaml
+    from .render import render_sweep, stack_slurm
 
-    f, variants, warn = render_sweep(cfg)
+    st = load_yaml(stack)
+    f, variants, warn = render_sweep(cfg, stack_slurm(st), st.get("node"))
     if warn:
         print(f"WARNING: {warn}")
     ok = [v for v in variants if not v["errors"]]
@@ -37,7 +47,7 @@ def cmd_sweep(cfg):
         print(
             f"  {'skip ' if v['errors'] else '     '}{v['id']}{'  <- ' + '; '.join(v['errors']) if v['errors'] else ''}"
         )
-    print(f"Submit:  sbatch --time=<walltime> {f.relative_to(ROOT)}   [--only <substring>]")
+    print(f"Submit:  {submit(f)}   [--only <substring>]")
 
 
 def cmd_status():
@@ -78,7 +88,10 @@ def main():
         print(__doc__)
         return
     cmd, args = sys.argv[1], sys.argv[2:]
-    {"render": cmd_render, "sweep": cmd_sweep, "status": cmd_status, "pick": cmd_pick}[cmd](*args)
+    cmds = {"render": cmd_render, "sweep": cmd_sweep, "status": cmd_status, "pick": cmd_pick}
+    if cmd not in cmds:
+        sys.exit(f"unknown command {cmd!r}\n{__doc__}")
+    cmds[cmd](*args)
 
 
 if __name__ == "__main__":

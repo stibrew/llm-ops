@@ -1,7 +1,7 @@
 # Qwen3.8-27B: dense 27.8B, BF16 (55.6 GB), hybrid GDN/GQA attention, vision, 1 MTP layer.
 # Start point: SGLang cookbook B300/GB300 BF16 recipe, minus the lossy fp8 KV cache
 # (that one is a sweep option and must pass the quality gate).
-name: qwen3.8-27b
+name: qwen3.8-27b-b300
 model: Qwen/Qwen3.8-27B
 revision: 1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0
 served_name: qwen3.8-27b
@@ -43,8 +43,8 @@ bench:
   input_len: 2048
   output_len: 512
   prompts_per_level: 8           # num_prompts = max(32, concurrency * this)
-  quality:                        # sglang.test.run_eval (built into the image), greedy decoding
-    evals: [gsm8k]                # mmlu needs the sgl-eval package, which the official image does not ship
+  quality:                        # dlm/evals.py via the OpenAI API, greedy decoding
+    evals: [gsm8k]                # only gsm8k is implemented (dlm/evals.py)
     num_examples: 400
     max_drop_pct: 1.0
     extra_args: [--chat-template-kwargs, '{"enable_thinking": false}', --max-tokens, "1024"]

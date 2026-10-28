@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Import the pinned container images as squashfs files (run on the login node; no root needed).
 # Writes <image>.json next to each .sqsh with the registry digest, for provenance.
 set -euo pipefail

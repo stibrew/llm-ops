@@ -2,7 +2,7 @@
 # Start point: SGLang cookbook B300 1x8 Unified "Balanced" cell (verified): TP8 + DCP8, the accuracy-preserving
 # default; DCP8 splits the MLA KV across the 8 GPUs instead of replicating it, which is what long context needs.
 # Needs a whole B300 node. DSpark draft only ships from a third party (ModelScope) -> not used.
-name: kimi-k3
+name: kimi-k3-b300
 model: moonshotai/Kimi-K3
 revision: f831ab66814297da540d832a5235f8e904f29d06
 served_name: kimi-k3

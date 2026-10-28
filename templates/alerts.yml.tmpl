@@ -1,0 +1,18 @@
+# Rendered by dlm render into the gateway state dir. Visible in Prometheus /alerts and Grafana (no Alertmanager).
+# TTFT thresholds come from each config's slo.ttft_p95_s.
+groups:
+  - name: dlm
+    rules:
+      - alert: ModelDown
+        expr: up{job="engines"} == 0
+        for: 1m
+${ttft_rules}
+      - alert: RequestsQueueing
+        expr: sum by (model) (sglang:num_queue_reqs or vllm:num_requests_waiting) > 0
+        for: 5m
+      - alert: KVCacheNearlyFull
+        expr: max by (model) (sglang:token_usage or vllm:kv_cache_usage_perc) > 0.95
+        for: 5m
+      - alert: GPUHot
+        expr: dlm_gpu_temperature_gpu > 85
+        for: 5m

@@ -1,0 +1,24 @@
+# GLM-4.7 (2 nodes) and MiMo-V2.6-Flash (1 node) on Leonardo booster, behind one gateway.
+# Needs the Leonardo site profile: ln -s sites/leonardo.env site.env
+name: a100-leonardo
+slurm:
+  partition: boost_usr_prod
+  account: euhpc_d30_031
+  # Budget exhausted: only qos_lowprio (12 h max wall, priority 0) is accepted; boost_qos_dbg (30 min) for bring-up.
+  qos: qos_lowprio
+  # The day's reservation (08:00-22:00 so far, name changes daily): set it here or pass it at submit time
+  # with sbatch --reservation=<name>. A job in it must end by the reservation's EndTime.
+  # reservation: s_tra_ncc2
+  time: "12:00:00"                # qos_lowprio MaxWall
+  time_min: "02:00:00"            # lets Slurm shrink the job to fit what is left of the reservation
+gateway:
+  # Inherits the slurm block above so it lives as long as the models; lrd_all_serial is free but caps at 4 h.
+  cpus: 4
+  mem: 12G
+  port: 18080                     # OpenAI-compatible endpoint
+  prometheus_port: 19090
+  grafana_port: 13000
+  api_key: true
+deployments:
+  - configs/mimo-v2.6-flash-a100.yaml        # replaced configs/qwen3.8-flash-next-a100.yaml
+  - configs/glm-4.7-a100.yaml

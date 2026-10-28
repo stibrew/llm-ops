@@ -2,7 +2,7 @@
 # hybrid sliding-window/global attention, omnimodal. Ships its own DFlash drafter in dflash/.
 # Start point: SGLang cookbook B300 "balanced" Flash recipe (verified, TP=EP=4) run on 2 GPUs
 # (weights are ~89 GB/GPU at TP2, the rest of the node is taken by qwen + deepseek).
-name: mimo-v2.6-flash
+name: mimo-v2.6-flash-b300
 model: XiaomiMiMo/MiMo-V2.6-Flash-RL
 revision: dcd3fd83fb181622fbc606fbb1709901982a62c2
 served_name: mimo-v2.6-flash
@@ -54,7 +54,7 @@ bench:
   input_len: 2048
   output_len: 512
   prompts_per_level: 8
-  quality:                        # sglang.test.run_eval (built into the image), greedy decoding
+  quality:                        # dlm/evals.py via the OpenAI API, greedy decoding
     evals: [gsm8k]
     num_examples: 400
     max_drop_pct: 1.0
