@@ -5,6 +5,9 @@ slurm:
   partition: boost_usr_prod
   account: euhpc_d30_031
   qos: boost_qos_dbg              # 30 min, 2 jobs: bring-up. Use normal (24 h) for real serving.
+  # Budget exhausted: GPU jobs need qos_lowprio (12 h max wall) and the day's reservation, whose name changes
+  # daily: set it here or pass it at submit time with sbatch --reservation=<name>.
+  # reservation: s_tra_ncc2
   time: "00:30:00"
 gateway:
   # Serial nodes are free of charge, reach the compute nodes, and allow 4 h jobs (8 CPUs / 30 GB per user).
