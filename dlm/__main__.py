@@ -1,6 +1,6 @@
 """dlm CLI.
 
-dlm render stacks/b300-pair.yaml   write gateway + model sbatch scripts to state/jobs/
+dlm render stacks/b300-dgx.yaml    write gateway + model sbatch scripts to state/jobs/
 dlm sweep  configs/<model>.yaml stacks/<stack>.yaml
                                    write a benchmark sweep sbatch (Slurm settings from the stack)
 dlm status                         gateway endpoint, registered replicas, health

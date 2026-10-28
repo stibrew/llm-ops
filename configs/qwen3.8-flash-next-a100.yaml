@@ -1,7 +1,7 @@
 # Qwen3.8-Flash-Next: 180B MoE (512 experts, top-10), hybrid linear/full attention (3:1), 1 MTP layer.
 # Official FP8 checkpoint (186 GB): on A100 (sm80) vLLM runs it weight-only (W8A16 Marlin), ~47 GB/GPU at TP4.
 # Its attention (QSA) has a Triton path below sm89, unlike the DSA models (GLM-5.x, DeepSeek-V4.x).
-name: qwen3.8-flash-next
+name: qwen3.8-flash-next-a100
 model: Qwen/Qwen3.8-Flash-Next-FP8
 revision: 236dfdf285828023ca3bcd3f37366c58a3469b13
 served_name: qwen3.8-flash-next

@@ -1,7 +1,7 @@
 # MiMo-V2.6-Flash-RL on one Leonardo node (4x A100 64 GB): 309B MoE (15B active, 256 experts top-8), 178 GB.
 # The checkpoint is quant_method fp8 with store_dtype mxfp4: routed experts are MXFP4 (vLLM Mxfp4MoEMethod,
 # min sm80), the rest block FP8 (W8A16 Marlin on A100). K and V head dims differ (192/128), so vLLM picks
-# TRITON_ATTN_DIFFKV here (FA-DiffKV needs FA3+). The B300 SGLang recipe is configs/mimo-v2.6-flash.yaml.
+# TRITON_ATTN_DIFFKV here (FA-DiffKV needs FA3+). The B300 SGLang recipe is configs/mimo-v2.6-flash-b300.yaml.
 name: mimo-v2.6-flash-a100
 model: XiaomiMiMo/MiMo-V2.6-Flash-RL
 revision: dcd3fd83fb181622fbc606fbb1709901982a62c2
@@ -21,7 +21,7 @@ serving:
   # Model max is 1M. Only the full-attention layers (4 KV heads) grow with context; the rest is a 128-token
   # sliding window, so the KV pool is large relative to this.
   context_length: 262144
-  load_strategy: eager            # Lustre: see configs/qwen3.8-flash-next.yaml
+  load_strategy: eager            # Lustre: see configs/qwen3.8-flash-next-a100.yaml
   kv_cache_dtype: auto
   mem_fraction: 0.9
   prefix_cache: true
