@@ -17,7 +17,7 @@ def _write(path, text, mode=0o644):
 
 
 def _sbatch_header(name, slurm, node, gpus=0, cpus=8, mem="32G", ntasks=1, nodes=1):
-    """slurm: the stack's slurm block (partition, and optionally account, qos, reservation, time)."""
+    """slurm: the stack's slurm block (partition, and optionally account, qos, reservation, time, time_min)."""
     lines = [
         "#!/bin/bash",
         f"#SBATCH --job-name=dlm-{name}",
@@ -28,9 +28,9 @@ def _sbatch_header(name, slurm, node, gpus=0, cpus=8, mem="32G", ntasks=1, nodes
         f"#SBATCH --mem={mem}",
         f"#SBATCH --output={STATE}/logs/%x-%j.out",
     ]
-    for key in ("account", "qos", "reservation", "time"):
+    for key in ("account", "qos", "reservation", "time", "time_min"):
         if slurm.get(key):
-            lines.append(f"#SBATCH --{key}={slurm[key]}")
+            lines.append(f"#SBATCH --{key.replace('_', '-')}={slurm[key]}")
     if gpus:
         lines.append(f"#SBATCH --gres=gpu:{gpus}")
     if node:

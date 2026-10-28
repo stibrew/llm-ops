@@ -17,8 +17,9 @@ def test_leonardo(store):
     for line in (
         "#SBATCH --partition=gpu",
         "#SBATCH --account=my_account",
-        "#SBATCH --qos=debug",
-        "#SBATCH --time=00:30:00",
+        "#SBATCH --qos=lowprio",
+        "#SBATCH --time=12:00:00",
+        "#SBATCH --time-min=02:00:00",
         "#SBATCH --nodes=2",
         "#SBATCH --gres=gpu:4",
     ):
@@ -30,11 +31,11 @@ def test_leonardo(store):
     assert "Wall time is yours" not in body
     assert "exec srun" not in qwen.read_text()
     assert "#SBATCH --nodes=1" in headers(qwen)
-    # gateway: its own slurm block replaces the stack's
+    # gateway: no slurm block of its own, so it inherits the stack's and outlives no model
     gh = headers(gw)
-    assert "#SBATCH --partition=serial" in gh and "#SBATCH --time=04:00:00" in gh
+    assert "#SBATCH --partition=gpu" in gh and "#SBATCH --time=12:00:00" in gh
     assert "#SBATCH --cpus-per-task=4" in gh and "#SBATCH --mem=12G" in gh
-    assert not any("--gres" in line or "--account" in line for line in gh)
+    assert not any("--gres" in line for line in gh)
     spec = json.loads((render.JOBS / "glm-4.7.json").read_text())
     assert spec["nnodes"] == 2 and spec["pp"] == 2 and spec["base_port"] == 31000
     assert json.loads((render.JOBS / "qwen3.8-flash-next.json").read_text())["base_port"] == 30000
@@ -70,6 +71,11 @@ def test_reservation(store):
     h = render._sbatch_header("x", {"partition": "p", "qos": "lowprio", "reservation": "my_reservation"}, None)
     assert "#SBATCH --reservation=my_reservation" in h and "#SBATCH --qos=lowprio" in h
     assert "--reservation" not in render._sbatch_header("x", {"partition": "p"}, None)
+
+
+def test_time_min(store):
+    h = render._sbatch_header("x", {"partition": "p", "time": "12:00:00", "time_min": "02:00:00"}, None)
+    assert "#SBATCH --time=12:00:00" in h and "#SBATCH --time-min=02:00:00" in h
 
 
 def test_alerts_per_model_slo(store):

@@ -35,7 +35,7 @@ sbatch state/jobs/<model>.sbatch
 ./dlm.sh status                              # endpoints, replicas, ssh tunnel command
 ```
 
-A stack's `slurm:` block (partition, account, qos, reservation, time) applies to every job; `gateway.slurm`
+A stack's `slurm:` block (partition, account, qos, reservation, time, time_min) applies to every job; `gateway.slurm`
 replaces it for the GPU-less gateway. `stacks/leonardo.yaml` runs GLM-4.7 on two nodes (vLLM TP4 x PP2 over
 `slurm.nodes`) and Qwen3.8-Flash-Next on one; `stacks/b300-pair.yaml` is the older single-cluster form
 (top-level `partition`/`node`). Gateway state is `state/gateway/`, so one stack runs at a time.

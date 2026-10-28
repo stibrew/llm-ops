@@ -4,16 +4,15 @@ name: leonardo
 slurm:
   partition: gpu
   account: my_account
-  qos: debug              # 30 min, 2 jobs: bring-up. Use normal (24 h) for real serving.
-  # Budget exhausted: GPU jobs need lowprio (12 h max wall) and the day's reservation, whose name changes
-  # daily: set it here or pass it at submit time with sbatch --reservation=<name>.
+  # Budget exhausted: only lowprio (12 h max wall, priority 0) is accepted; debug (30 min) for bring-up.
+  qos: lowprio
+  # The day's reservation (08:00-22:00 so far, name changes daily): set it here or pass it at submit time
+  # with sbatch --reservation=<name>. A job in it must end by the reservation's EndTime.
   # reservation: my_reservation
-  time: "00:30:00"
+  time: "12:00:00"                # lowprio MaxWall
+  time_min: "02:00:00"            # lets Slurm shrink the job to fit what is left of the reservation
 gateway:
-  # Serial nodes are free of charge, reach the compute nodes, and allow 4 h jobs (8 CPUs / 30 GB per user).
-  slurm:
-    partition: serial
-    time: "04:00:00"
+  # Inherits the slurm block above so it lives as long as the models; serial is free but caps at 4 h.
   cpus: 4
   mem: 12G
   port: 18080                     # OpenAI-compatible endpoint
