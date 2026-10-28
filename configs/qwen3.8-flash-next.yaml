@@ -1,0 +1,60 @@
+# Qwen3.8-Flash-Next: 180B MoE (512 experts, top-10), hybrid linear/full attention (3:1), 1 MTP layer.
+# Official FP8 checkpoint (186 GB): on A100 (sm80) vLLM runs it weight-only (W8A16 Marlin), ~47 GB/GPU at TP4.
+# Its attention (QSA) has a Triton path below sm89, unlike the DSA models (GLM-5.x, DeepSeek-V4.x).
+name: qwen3.8-flash-next
+model: Qwen/Qwen3.8-Flash-Next-FP8
+revision: 236dfdf285828023ca3bcd3f37366c58a3469b13
+served_name: qwen3.8-flash-next
+
+slurm:
+  gpus: 4
+  cpus: 32
+  mem: 480G                       # Leonardo booster: 494000M allocatable per node
+
+engine: vllm
+startup_timeout_s: 1500           # fits the 30 min debug QoS
+
+serving:
+  tp: 4
+  # Experts must be sharded whole: A100's only FP8 MoE kernel (Marlin, W8A16) needs the checkpoint's 128-wide
+  # blocks, and TP4 would cut each expert's 640 intermediate dim into 160. EP4 keeps 128 of 512 experts per GPU.
+  ep: 4
+  replicas: 1
+  context_length: 131072          # model max 262144; ~10 GB/GPU is left for KV at TP4
+  # Lustre: mmap reads crawl (GLM ~35 min) and the client page cache is capped (~40 GB), so prefetch is
+  # evicted before use. eager streams each shard into process memory with large sequential reads.
+  load_strategy: eager
+  kv_cache_dtype: auto
+  mem_fraction: 0.9
+  prefix_cache: true
+  chunked_prefill_tokens: 8192
+  cpu_kv_offload: false
+  speculative:
+    enabled: false                # sweep option below
+    method: mtp
+    num_tokens: 3
+  extra_args:
+    vllm: [--trust-remote-code, --reasoning-parser, qwen3, --enable-auto-tool-choice, --tool-call-parser, qwen3_coder]
+
+gateway:
+  max_concurrency: null           # null = no gateway cap (engine limits apply)
+
+slo:
+  min_user_tok_s: 30
+  ttft_p95_s: 2.0
+  min_users: 3
+
+bench:
+  concurrency: [1, 3, 8, 16, 32]
+  input_len: 2048
+  output_len: 512
+  prompts_per_level: 8
+  quality:
+    evals: [gsm8k]
+    num_examples: 400
+    max_drop_pct: 1.0
+    extra_args: [--chat-template-kwargs, '{"enable_thinking": false}', --max-tokens, "1024"]
+
+sweep:
+  engine: [vllm]
+  serving.speculative.enabled: [false, true]

@@ -1,0 +1,56 @@
+# GLM-4.7: 355B MoE (160 experts, top-8), GQA attention (96 q / 8 kv heads, 92 layers), 1 MTP layer.
+# GLM-5.x uses DSA sparse attention, which no engine runs below sm90; GLM-4.7 is the newest GLM that runs on A100.
+# Official FP8 checkpoint (362 GB) does not fit one 4x64 GB node: TP4 within each node (NVLink), PP2 across
+# two nodes (InfiniBand). Weight-only FP8 on sm80 (W8A16 Marlin), ~44 GB/GPU.
+name: glm-4.7
+model: zai-org/GLM-4.7-FP8
+revision: 7b3b5f81eee81be12a6f8da2710eac4bafb0166a
+served_name: glm-4.7
+
+slurm:
+  nodes: 2
+  gpus: 4                         # per node
+  cpus: 32
+  mem: 480G
+
+engine: vllm
+startup_timeout_s: 3300           # first load from Lustre can exceed the debug QoS; bring-up runs on normal
+
+serving:
+  tp: 4
+  pp: 2
+  replicas: 1
+  context_length: 131072          # model max 202752
+  # Lustre: mmap reads crawl (GLM ~35 min) and the client page cache is capped (~40 GB), so prefetch is
+  # evicted before use. eager streams each shard into process memory with large sequential reads.
+  load_strategy: eager
+  kv_cache_dtype: auto
+  mem_fraction: 0.9
+  prefix_cache: true
+  chunked_prefill_tokens: 8192
+  cpu_kv_offload: false
+  speculative:
+    enabled: false                # model card recipe: mtp with 1 token
+    method: mtp
+    num_tokens: 1
+  extra_args:
+    vllm: [--reasoning-parser, glm45, --enable-auto-tool-choice, --tool-call-parser, glm47]
+
+gateway:
+  max_concurrency: null
+
+slo:
+  min_user_tok_s: 20
+  ttft_p95_s: 3.0
+  min_users: 3
+
+bench:
+  concurrency: [1, 3, 8, 16]
+  input_len: 2048
+  output_len: 512
+  prompts_per_level: 8
+  quality:
+    evals: [gsm8k]
+    num_examples: 400
+    max_drop_pct: 1.0
+    extra_args: [--chat-template-kwargs, '{"enable_thinking": false}', --max-tokens, "1024"]
