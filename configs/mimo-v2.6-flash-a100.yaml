@@ -1,0 +1,58 @@
+# MiMo-V2.6-Flash-RL on one Leonardo node (4x A100 64 GB): 309B MoE (15B active, 256 experts top-8), 178 GB.
+# The checkpoint is quant_method fp8 with store_dtype mxfp4: routed experts are MXFP4 (vLLM Mxfp4MoEMethod,
+# min sm80), the rest block FP8 (W8A16 Marlin on A100). K and V head dims differ (192/128), so vLLM picks
+# TRITON_ATTN_DIFFKV here (FA-DiffKV needs FA3+). The B300 SGLang recipe is configs/mimo-v2.6-flash.yaml.
+name: mimo-v2.6-flash-a100
+model: XiaomiMiMo/MiMo-V2.6-Flash-RL
+revision: dcd3fd83fb181622fbc606fbb1709901982a62c2
+served_name: mimo-v2.6-flash
+
+slurm:
+  gpus: 4
+  cpus: 32
+  mem: 480G                       # Leonardo booster: 494000M allocatable per node
+
+engine: vllm
+startup_timeout_s: 2400
+
+serving:
+  tp: 4                           # ~45 GB of weights per GPU; experts' 2048 intermediate splits to 512
+  replicas: 1
+  # Model max is 1M. Only the full-attention layers (4 KV heads) grow with context; the rest is a 128-token
+  # sliding window, so the KV pool is large relative to this.
+  context_length: 262144
+  load_strategy: eager            # Lustre: see configs/qwen3.8-flash-next.yaml
+  kv_cache_dtype: auto
+  mem_fraction: 0.9
+  prefix_cache: true
+  chunked_prefill_tokens: 8192
+  cpu_kv_offload: false
+  speculative:
+    enabled: false                # sweep option below (3 MTP layers ship with the checkpoint)
+    method: mtp
+    num_tokens: 3
+  extra_args:
+    vllm: [--trust-remote-code, --reasoning-parser, mimo, --enable-auto-tool-choice, --tool-call-parser, mimo]
+
+gateway:
+  max_concurrency: null           # null = no gateway cap (engine limits apply)
+
+slo:
+  min_user_tok_s: 30
+  ttft_p95_s: 2.0
+  min_users: 3
+
+bench:
+  concurrency: [1, 3, 8, 16, 32]
+  input_len: 2048
+  output_len: 512
+  prompts_per_level: 8
+  quality:
+    evals: [gsm8k]
+    num_examples: 400
+    max_drop_pct: 1.0
+    extra_args: [--chat-template-kwargs, '{"enable_thinking": false}', --max-tokens, "1024"]
+
+sweep:
+  engine: [vllm]
+  serving.speculative.enabled: [false, true]
