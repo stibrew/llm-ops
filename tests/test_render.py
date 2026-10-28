@@ -12,7 +12,7 @@ def test_leonardo(store):
     files, gpus, warnings = render_stack("stacks/leonardo.yaml")
     assert gpus == 12
     assert len(warnings) == 2  # no weights in tmp_path
-    gw, qwen, glm = files
+    gw, mimo, glm = files
     h = headers(glm)
     for line in (
         "#SBATCH --partition=boost_usr_prod",
@@ -29,8 +29,8 @@ def test_leonardo(store):
     assert "exec srun --ntasks-per-node=1 --cpus-per-task=32 --gres=gpu:4 --kill-on-bad-exit=1" in body
     assert "DLM_MASTER_ADDR=" in body
     assert "Wall time is yours" not in body
-    assert "exec srun" not in qwen.read_text()
-    assert "#SBATCH --nodes=1" in headers(qwen)
+    assert "exec srun" not in mimo.read_text()
+    assert "#SBATCH --nodes=1" in headers(mimo)
     # gateway: no slurm block of its own, so it inherits the stack's and outlives no model
     gh = headers(gw)
     assert "#SBATCH --partition=boost_usr_prod" in gh and "#SBATCH --time=12:00:00" in gh
@@ -38,7 +38,7 @@ def test_leonardo(store):
     assert not any("--gres" in line for line in gh)
     spec = json.loads((render.JOBS / "glm-4.7.json").read_text())
     assert spec["nnodes"] == 2 and spec["pp"] == 2 and spec["base_port"] == 31000
-    assert json.loads((render.JOBS / "qwen3.8-flash-next.json").read_text())["base_port"] == 30000
+    assert json.loads((render.JOBS / "mimo-v2.6-flash-a100.json").read_text())["base_port"] == 30000
     assert (render.GATEWAY / "api_key").stat().st_mode & 0o777 == 0o600
 
 
@@ -86,7 +86,7 @@ def test_alerts_per_model_slo(store):
     assert prom["rule_files"] == [str(render.GATEWAY / "alerts.yml")]
     rules = yaml.safe_load((render.GATEWAY / "alerts.yml").read_text())["groups"][0]["rules"]
     ttft = {r["labels"]["model"]: r["expr"] for r in rules if r["alert"] == "TTFTp95High"}
-    assert set(ttft) == {"glm-4.7", "qwen3.8-flash-next"}
+    assert set(ttft) == {"glm-4.7", "mimo-v2.6-flash"}
     assert ttft["glm-4.7"].count("> 3.0") == 2 and 'model="glm-4.7"' in ttft["glm-4.7"]
-    assert ttft["qwen3.8-flash-next"].count("> 2.0") == 2
+    assert ttft["mimo-v2.6-flash"].count("> 2.0") == 2
     assert {"ModelDown", "GPUHot", "KVCacheNearlyFull", "RequestsQueueing"} <= {r["alert"] for r in rules}
