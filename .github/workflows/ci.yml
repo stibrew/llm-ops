@@ -28,7 +28,8 @@ jobs:
       MODEL: Qwen/Qwen2.5-0.5B-Instruct
       REVISION: 7ae557604adf67be50417f59c2c2f167def9a775
       SERVED: qwen-smoke
-      VLLM_IMAGE: public.ecr.aws/q9t5s3a7/vllm-cpu-release-repo:v0.29.0
+      # vLLM's official CPU wheel from its GitHub release (public.ecr.aws images hit anonymous data limits)
+      VLLM_WHEEL: https://github.com/vllm-project/vllm/releases/download/v0.29.0/vllm-0.29.0%2Bcpu-cp38-abi3-manylinux_2_34_x86_64.whl
       NGINX_IMAGE: nginx:1.27.5
       DLM_NODE_IP: 127.0.0.1
     steps:
@@ -43,10 +44,19 @@ jobs:
           key: hf-${{ env.MODEL }}-${{ env.REVISION }}
       - name: Download model (pinned revision)
         run: python -c "from huggingface_hub import snapshot_download as d; print(d('$MODEL', revision='$REVISION'))" > snapshot.txt
-      - name: Pull images
-        run: docker pull -q "$VLLM_IMAGE" && docker pull -q "$NGINX_IMAGE"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-vllm-cpu-${{ env.VLLM_WHEEL }}
+      - name: Install vLLM (CPU) in its own venv
+        run: |
+          python -m venv "$RUNNER_TEMP/vllm"
+          "$RUNNER_TEMP/vllm/bin/pip" install -q "$VLLM_WHEEL" --extra-index-url https://download.pytorch.org/whl/cpu
+          "$RUNNER_TEMP/vllm/bin/vllm" --version
+      - name: Pull nginx image
+        run: docker pull -q "$NGINX_IMAGE"
       - name: Render gateway.json and serve spec
-        run: echo "DLM_SPEC=$(python .github/smoke.py "$SERVED" "$(tail -1 snapshot.txt)" "$VLLM_IMAGE")" >> "$GITHUB_ENV"
+        run: echo "DLM_SPEC=$(python .github/smoke.py "$SERVED" "$(tail -1 snapshot.txt)" "$RUNNER_TEMP/vllm/bin/vllm")" >> "$GITHUB_ENV"
       - name: Start engine via scripts/serve.py and wait for registration
         run: |
           nohup python scripts/serve.py > serve.log 2>&1 &
@@ -96,4 +106,6 @@ jobs:
           docker logs smoke-nginx 2>&1 | tail -n 20 || true
       - name: Teardown
         if: always()
-        run: docker rm -f smoke-engine smoke-nginx || true
+        run: |
+          pkill -f scripts/serve.py || true
+          docker rm -f smoke-nginx || true
