@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Run inside the engine container: start N engine replicas on GPU slices, export GPU metrics,
 register healthy replicas in the shared registry, deregister on exit.
 

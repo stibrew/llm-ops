@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Benchmark sweep runner - runs on the host inside the sweep Slurm job (stdlib only).
 
 For each variant: start the engine (not registered with the gateway), run the engine's own serving benchmark

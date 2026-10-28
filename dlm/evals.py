@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """GSM8K against any OpenAI-compatible endpoint (stdlib only), so the quality gate is engine-independent.
 
 Zero-shot chat, greedy; the score is the fraction of exact numeric answers. Both engines see identical requests,

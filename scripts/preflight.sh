@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Report what a compute node offers for serving (driver, GPU links, container runtime, network).
 # Read-only diagnostics; every check runs even if an earlier one fails. Submit with the cluster's
 # own flags, e.g.:

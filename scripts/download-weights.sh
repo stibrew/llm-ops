@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Download pinned model snapshots into $HF_HOME (default store/hf-cache). Resumable: re-run after a timeout.
 #   scripts/download-weights.sh <org/model>@<revision> [...]
 # Large models exceed a login node's CPU-time limit; submit it to a data-transfer/serial partition instead:

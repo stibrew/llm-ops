@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Translate the engine-neutral `serving:` block into SGLang / vLLM command lines.
 
 The returned argv contains the literal placeholder {PORT}; serve.py fills it per replica. Multi-node vLLM

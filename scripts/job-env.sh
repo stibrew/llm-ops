@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # shellcheck shell=bash
 # Sourced by every generated sbatch script. Code and state live in the project dir; big artifacts in $DLM_STORE.
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)

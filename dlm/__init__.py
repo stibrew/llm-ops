@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """dlm - controllable LLM deployment on Slurm (no Kubernetes, no Docker, no root)."""
 
 import os
