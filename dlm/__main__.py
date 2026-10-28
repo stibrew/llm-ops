@@ -14,15 +14,21 @@ import urllib.request
 from . import GATEWAY, REGISTRY, ROOT
 
 
+def submit(f):
+    """sbatch command line for a rendered script; asks for a wall time unless the stack set one."""
+    timed = "\n#SBATCH --time=" in f.read_text()
+    return f"sbatch {'' if timed else '--time=<walltime> '}{f.relative_to(ROOT)}"
+
+
 def cmd_render(stack):
     from .render import render_stack
 
     files, gpus, warnings = render_stack(stack)
     for w in warnings:
         print(f"WARNING: {w}")
-    print(f"Rendered ({gpus} GPUs total). Submit, choosing your own wall time:")
+    print(f"Rendered ({gpus} GPUs total). Submit:")
     for f in files:
-        print(f"  sbatch --time=<walltime> {f.relative_to(ROOT)}")
+        print(f"  {submit(f)}")
     print(f"API key: {(GATEWAY / 'api_key').relative_to(ROOT)}   then: ./dlm.sh status")
 
 
@@ -40,7 +46,7 @@ def cmd_sweep(cfg, stack):
         print(
             f"  {'skip ' if v['errors'] else '     '}{v['id']}{'  <- ' + '; '.join(v['errors']) if v['errors'] else ''}"
         )
-    print(f"Submit:  sbatch --time=<walltime> {f.relative_to(ROOT)}   [--only <substring>]")
+    print(f"Submit:  {submit(f)}   [--only <substring>]")
 
 
 def cmd_status():
@@ -81,7 +87,10 @@ def main():
         print(__doc__)
         return
     cmd, args = sys.argv[1], sys.argv[2:]
-    {"render": cmd_render, "sweep": cmd_sweep, "status": cmd_status, "pick": cmd_pick}[cmd](*args)
+    cmds = {"render": cmd_render, "sweep": cmd_sweep, "status": cmd_status, "pick": cmd_pick}
+    if cmd not in cmds:
+        sys.exit(f"unknown command {cmd!r}\n{__doc__}")
+    cmds[cmd](*args)
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ gateway:
   port: 18080                     # OpenAI-compatible endpoint
   prometheus_port: 19090
   grafana_port: 13000
-  api_key: true                   # generate a bearer key (state/<stack>/api_key)
+  api_key: true                   # generate a bearer key (state/gateway/api_key; one stack runs at a time)
 deployments:
   - configs/deepseek-v4.1-flash.yaml          # 4 GPUs on gpu01
   - config: configs/kimi-k2.7-code.yaml       # 4 GPUs on any free node

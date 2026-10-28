@@ -17,7 +17,7 @@ def _write(path, text, mode=0o644):
 
 
 def _sbatch_header(name, slurm, node, gpus=0, cpus=8, mem="32G", ntasks=1, nodes=1):
-    """slurm: the stack's slurm block (partition, and optionally account, qos, time)."""
+    """slurm: the stack's slurm block (partition, and optionally account, qos, reservation, time)."""
     lines = [
         "#!/bin/bash",
         f"#SBATCH --job-name=dlm-{name}",
@@ -28,7 +28,7 @@ def _sbatch_header(name, slurm, node, gpus=0, cpus=8, mem="32G", ntasks=1, nodes
         f"#SBATCH --mem={mem}",
         f"#SBATCH --output={STATE}/logs/%x-%j.out",
     ]
-    for key in ("account", "qos", "time"):
+    for key in ("account", "qos", "reservation", "time"):
         if slurm.get(key):
             lines.append(f"#SBATCH --{key}={slurm[key]}")
     if gpus:
@@ -100,6 +100,26 @@ exec srun --ntasks-per-node=1 --cpus-per-task={s["cpus"]} --gres=gpu:{s["gpus"]}
     return JOBS / f"{cfg['name']}.sbatch"
 
 
+def render_alerts(cfgs):
+    """Alert rules with one TTFT rule per model at its own SLO (the engine metrics carry our `model` target label)."""
+    p95 = (
+        'histogram_quantile(0.95, sum by (le, model) (rate({e}:time_to_first_token_seconds_bucket{{model="{m}"}}[5m])))'
+    )
+    rules = []
+    for c in cfgs:
+        name, limit = c["served_name"], (c.get("slo") or {}).get("ttft_p95_s", 2.0)
+        expr = "\n          or\n".join(
+            f"          {p95.format(e=e, m=name)}\n            > {limit}" for e in ("sglang", "vllm")
+        )
+        rules.append(
+            f"      - alert: TTFTp95High\n        expr: |\n{expr}\n        for: 5m\n"
+            f"        labels:\n          model: {name}\n"
+            f'        annotations:\n          summary: "{name} TTFT p95 above its {limit} s SLO"'
+        )
+    tmpl = string.Template((ROOT / "templates" / "alerts.yml.tmpl").read_text())
+    return tmpl.substitute(ttft_rules="\n".join(rules))
+
+
 def render_gateway(stack, cfgs):
     g = stack["gateway"]
     key_file = GATEWAY / "api_key"
@@ -120,6 +140,7 @@ def render_gateway(stack, cfgs):
     }
     _write(GATEWAY / "gateway.json", json.dumps(settings, indent=1), 0o600)
 
+    _write(GATEWAY / "alerts.yml", render_alerts(cfgs))
     prom = string.Template((ROOT / "templates" / "prometheus.yml.tmpl").read_text())
     _write(
         GATEWAY / "prometheus.yml",

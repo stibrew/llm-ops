@@ -43,8 +43,8 @@ bench:
   input_len: 2048
   output_len: 512
   prompts_per_level: 8
-  quality:                        # sglang.test.run_eval (built into the image), greedy decoding
-    evals: [gsm8k]                # mmlu needs the sgl-eval package, which the official image does not ship
+  quality:                        # dlm/evals.py via the OpenAI API, greedy decoding
+    evals: [gsm8k]                # only gsm8k is implemented (dlm/evals.py)
     num_examples: 400
     max_drop_pct: 1.0
     extra_args: [--chat-template-kwargs, '{"thinking": false}', --max-tokens, "1024"]

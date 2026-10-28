@@ -1,7 +1,8 @@
 """Benchmark sweep runner - runs on the host inside the sweep Slurm job (stdlib only).
 
-For each variant: start the engine (not registered with the gateway), run SGLang's built-in
-`bench_serving` at every concurrency level and SGLang's built-in evals, stop it, record everything.
+For each variant: start the engine (not registered with the gateway), run the engine's own serving benchmark
+(sglang.bench_serving / vllm bench serve) at every concurrency level and the evals in dlm/evals.py, stop it,
+record everything.
 Then score: a variant qualifies if it meets the SLO at >= min_users and passes the quality gate;
 the winner has the highest output throughput at any concurrency where the SLO still holds.
 
@@ -10,7 +11,6 @@ the winner has the highest output throughput at any concurrency where the SLO st
 
 import json
 import os
-import re
 import shlex
 import signal
 import socket
@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 from . import IMAGES, OUTPUT, ROOT
+from .evals import EVALS
 
 
 def sh(cmd, **kw):
@@ -91,92 +92,76 @@ def stop_server(proc):
     time.sleep(15)  # let the driver release GPU memory before the next variant
 
 
+def bench_cmd(cfg, port, c, n, out):
+    """The engine's own serving benchmark: random prompts, fixed concurrency, results appended to `out` (jsonl)."""
+    b = cfg["bench"]
+    args = f"--base-url http://127.0.0.1:{port} --dataset-name random --random-range-ratio 0.5 --seed 1".split()
+    args += ["--model", cfg["served_name"], "--tokenizer", cfg["_snapshot"], "--num-prompts", str(n)]
+    args += ["--max-concurrency", str(c), "--random-input-len", str(b["input_len"])]
+    args += ["--random-output-len", str(b["output_len"])]
+    if cfg["engine"] == "sglang":
+        return ["python3", "-m", "sglang.bench_serving", "--backend", "sglang-oai", *args, "--output-file", str(out)]
+    # vLLM: the same /v1/completions load, ignoring EOS as bench_serving does by default, with p95 TTFT reported.
+    args += ["--ignore-eos", "--percentile-metrics", "ttft,tpot,itl", "--metric-percentiles", "50,95,99"]
+    args += ["--save-result", "--append-result", "--result-dir", str(out.parent), "--result-filename", out.name]
+    if "--trust-remote-code" in ((cfg["serving"].get("extra_args") or {}).get("vllm") or []):
+        args += ["--trust-remote-code"]  # the tokenizer may need it too
+    return ["vllm", "bench", "serve", "--backend", "openai", "--endpoint", "/v1/completions", *args]
+
+
+def perf_level(c, r):
+    """One bench result (sglang.bench_serving or vllm bench serve keys) -> the fields score_run uses."""
+    return {
+        "concurrency": c,
+        "output_tok_s": r.get("output_throughput"),
+        "total_tok_s": r.get("total_throughput", r.get("total_token_throughput")),
+        "ttft_p95_s": (r.get("p95_ttft_ms") or r.get("p99_ttft_ms") or 0) / 1000,
+        "ttft_median_s": (r.get("median_ttft_ms") or 0) / 1000,
+        "user_tok_s": 1000 / r["median_tpot_ms"] if r.get("median_tpot_ms") else None,
+        "completed": r.get("completed"),
+        "accept_length": r.get("accept_length", r.get("spec_decode_acceptance_length")),
+    }
+
+
 def run_perf(cfg, port, vdir):
     b = cfg["bench"]
     out = vdir / "perf.jsonl"
     levels = []
     for c in b["concurrency"]:
         n = max(32, c * b.get("prompts_per_level", 8))
-        cmd = [
-            "python3",
-            "-m",
-            "sglang.bench_serving",
-            "--backend",
-            "sglang-oai",
-            "--base-url",
-            f"http://127.0.0.1:{port}",
-            "--model",
-            cfg["served_name"],
-            "--tokenizer",
-            cfg["_snapshot"],
-            "--dataset-name",
-            "random",
-            "--random-input-len",
-            str(b["input_len"]),
-            "--random-output-len",
-            str(b["output_len"]),
-            "--random-range-ratio",
-            "0.5",
-            "--num-prompts",
-            str(n),
-            "--max-concurrency",
-            str(c),
-            "--seed",
-            "1",
-            "--output-file",
-            str(out),
-        ]
-        before = out.read_text().count("\n") if out.exists() else 0
-        log = subprocess.run(container(IMAGES["sglang"], cmd), capture_output=True, text=True)
-        (vdir / f"bench_c{c}.log").write_text(log.stdout + log.stderr)
-        rows = out.read_text().splitlines()[before:] if out.exists() else []
-        if not rows:
-            levels.append({"concurrency": c, "error": "bench_serving produced no result"})
-            continue
-        r = json.loads(rows[-1])
-        levels.append(
-            {
-                "concurrency": c,
-                "output_tok_s": r.get("output_throughput"),
-                "total_tok_s": r.get("total_throughput"),
-                "ttft_p95_s": (r.get("p95_ttft_ms") or r.get("p99_ttft_ms") or 0) / 1000,
-                "ttft_median_s": (r.get("median_ttft_ms") or 0) / 1000,
-                "user_tok_s": 1000 / r["median_tpot_ms"] if r.get("median_tpot_ms") else None,
-                "completed": r.get("completed"),
-                "accept_length": r.get("accept_length"),
-            }
+        before = len(out.read_text().splitlines()) if out.exists() else 0  # vllm writes no trailing newline
+        log = subprocess.run(
+            container(IMAGES[cfg["engine"]], bench_cmd(cfg, port, c, n, out)), capture_output=True, text=True
         )
+        (vdir / f"bench_c{c}.log").write_text(log.stdout + log.stderr)
+        rows = [r for r in out.read_text().splitlines()[before:] if r.strip()] if out.exists() else []
+        if not rows:
+            levels.append({"concurrency": c, "error": "benchmark produced no result"})
+            continue
+        levels.append(perf_level(c, json.loads(rows[-1])))
     return levels
 
 
 def run_quality(cfg, port, vdir):
+    """Evals run here on the host against the engine's OpenAI API (dlm/evals.py), the same for every engine."""
     q = cfg["bench"].get("quality") or {}
     scores = {}
     for ev in q.get("evals", []):
-        # sglang.test.run_eval is the eval runner shipped in the image (gsm8k, mgsm_en, humaneval, mmmu).
-        cmd = [
-            "python3",
-            "-m",
-            "sglang.test.run_eval",
-            "--eval-name",
-            ev,
-            "--base-url",
-            f"http://127.0.0.1:{port}",
-            "--model",
-            cfg["served_name"],
-            "--num-examples",
-            str(q.get("num_examples", 200)),
-            "--num-threads",
-            "32",
-            "--temperature",
-            "0",
-        ] + [str(a) for a in q.get("extra_args", [])]
-        if ev == "gsm8k":
-            cmd += ["--gsm8k-data-path", str(ROOT / "store" / "datasets" / "gsm8k_test.jsonl")]
-        log = subprocess.run(container(IMAGES["sglang"], cmd), capture_output=True, text=True)
-        (vdir / f"eval_{ev}.log").write_text(log.stdout + log.stderr)
-        m = re.findall(r"^Score:\s*([0-9.]+)", log.stdout, re.M)
-        scores[ev] = float(m[-1]) if m else None
+        if ev not in EVALS:
+            print(f"[sweep] unknown eval {ev}; known: {sorted(EVALS)}", flush=True)
+            scores[ev] = None
+            continue
+        try:
+            scores[ev] = EVALS[ev](
+                f"http://127.0.0.1:{port}",
+                cfg["served_name"],
+                num_examples=q.get("num_examples", 200),
+                extra_args=q.get("extra_args", []),
+                log=vdir / f"eval_{ev}.jsonl",
+            )
+        except (OSError, ValueError) as e:  # e.g. dataset missing, bad extra_args
+            print(f"[sweep] eval {ev} failed: {e}", flush=True)
+            scores[ev] = None
     return scores
 
 
@@ -220,8 +205,8 @@ def score_run(run_dir, verbose=False):
                 drops[ev] = None if s is None else round(100 * (ref_score - s) / ref_score, 2)
                 if s is None or drops[ev] > gate:
                     q_ok = False
-        elif not r.get("quality"):
-            q_ok = is_reference(r["config"])  # lossy variants without an eval never qualify
+        elif not is_reference(r["config"]):
+            q_ok = False  # a lossy variant qualifies only when compared against a scored reference
         best = max(ok_levels, key=lambda lv: lv["output_tok_s"]) if ok_levels else None
         rows.append(
             {
