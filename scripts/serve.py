@@ -125,7 +125,7 @@ def main():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     log(f"gpu metrics on {ip}:{metrics_port}")
 
-    ports = []
+    ports, launched = [], []
     for r in range(replicas):
         port = free_port(spec["base_port"] + r * 10)
         env = dict(os.environ, **spec.get("env", {}))
@@ -136,6 +136,7 @@ def main():
         log(f"replica {r}: GPUs {env.get('CUDA_VISIBLE_DEVICES', 'all')} port {port}\n  {' '.join(cmd)}")
         children.append(subprocess.Popen(cmd, env=env, stdout=logf, stderr=subprocess.STDOUT, start_new_session=True))
         ports.append(port)
+        launched.append(time.time())
 
     pending = set(range(replicas))
     deadline = time.time() + spec.get("startup_timeout_s", 3600)
@@ -157,6 +158,7 @@ def main():
                     "job_id": job_id,
                     "node": node,
                     "started": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                    "startup_s": round(time.time() - launched[r], 1),  # launch -> first healthy
                 }
                 if spec.get("register", True):
                     f = registry / f"{spec['served_name']}__{job_id}__r{r}.json"

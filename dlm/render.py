@@ -94,6 +94,7 @@ def render_gateway(stack, cfgs):
     _write(gf_pw_file, gf_pw + "\n", 0o600)
     settings = {
         "port": g["port"],
+        "metrics_port": g.get("metrics_port", g["prometheus_port"] + 1),  # watcher's request counters
         "api_key": key,
         "models": {
             c["served_name"]: {"max_concurrency": (c.get("gateway") or {}).get("max_concurrency")} for c in cfgs
@@ -103,7 +104,10 @@ def render_gateway(stack, cfgs):
 
     prom = string.Template((ROOT / "templates" / "prometheus.yml.tmpl").read_text())
     _write(
-        GATEWAY / "prometheus.yml", prom.substitute(root=ROOT, gateway=GATEWAY, prometheus_port=g["prometheus_port"])
+        GATEWAY / "prometheus.yml",
+        prom.substitute(
+            root=ROOT, gateway=GATEWAY, prometheus_port=g["prometheus_port"], metrics_port=settings["metrics_port"]
+        ),
     )
     _write(
         GATEWAY / "grafana" / "provisioning" / "datasources" / "prometheus.yaml",

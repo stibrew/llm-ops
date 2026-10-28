@@ -6,7 +6,9 @@ error_log ${logs}/nginx-error.log warn;
 events { worker_connections 4096; }
 
 http {
-    access_log ${logs}/nginx-access.log;
+    # Last two fields (model, status) are counted by dlm/gateway.py into dlm_gateway_requests_total.
+    log_format dlm '$$remote_addr [$$time_local] "$$request" $$request_time $$upstream_status "$$model_key" $$status';
+    access_log ${logs}/nginx-access.log dlm;
     client_body_temp_path ${run}/body;
     proxy_temp_path ${run}/proxy;
     fastcgi_temp_path ${run}/fastcgi;
