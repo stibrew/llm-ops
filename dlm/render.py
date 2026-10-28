@@ -9,8 +9,6 @@ from . import GATEWAY, IMAGES, JOBS, ROOT, STATE
 from .config import load_yaml, snapshot_path, sweep_variants, validate
 from .engine import build_cmd
 
-BASE_PORTS = iter(range(30000, 40000, 1000))  # each deployment gets its own port range
-
 
 def _write(path, text, mode=0o644):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -18,23 +16,33 @@ def _write(path, text, mode=0o644):
     os.chmod(path, mode)
 
 
-def _sbatch_header(name, partition, node, gpus=0, cpus=8, mem="32G", ntasks=1):
+def _sbatch_header(name, slurm, node, gpus=0, cpus=8, mem="32G", ntasks=1, nodes=1):
+    """slurm: the stack's slurm block (partition, and optionally account, qos, time)."""
     lines = [
         "#!/bin/bash",
         f"#SBATCH --job-name=dlm-{name}",
-        f"#SBATCH --partition={partition}",
-        "#SBATCH --nodes=1",
-        f"#SBATCH --ntasks={ntasks}",
+        f"#SBATCH --partition={slurm['partition']}",
+        f"#SBATCH --nodes={nodes}",
+        f"#SBATCH --ntasks-per-node={ntasks}",
         f"#SBATCH --cpus-per-task={cpus}",
         f"#SBATCH --mem={mem}",
         f"#SBATCH --output={STATE}/logs/%x-%j.out",
     ]
+    for key in ("account", "qos", "time"):
+        if slurm.get(key):
+            lines.append(f"#SBATCH --{key}={slurm[key]}")
     if gpus:
         lines.append(f"#SBATCH --gres=gpu:{gpus}")
     if node:
         lines.append(f"#SBATCH --nodelist={node}")
-    lines.append("# Wall time is yours: sbatch --time=... <this file>")
+    if not slurm.get("time"):
+        lines.append("# Wall time is yours: sbatch --time=... <this file>")
     return "\n".join(lines) + f"\nset -euo pipefail\nsource {ROOT}/scripts/job-env.sh\ncd {ROOT}\n"
+
+
+def stack_slurm(stack):
+    """The stack's slurm block; older stacks only set top-level partition/node."""
+    return stack.get("slurm") or {"partition": stack["partition"]}
 
 
 def serve_spec(cfg, base_port, register=True, ready_file=None):
@@ -43,6 +51,8 @@ def serve_spec(cfg, base_port, register=True, ready_file=None):
         "served_name": cfg["served_name"],
         "engine": cfg["engine"],
         "tp": cfg["serving"]["tp"],
+        "pp": cfg["serving"].get("pp", 1),
+        "nnodes": cfg["slurm"].get("nodes", 1),
         "replicas": cfg["serving"].get("replicas", 1),
         "cmd": build_cmd(cfg),
         "base_port": base_port,
@@ -65,19 +75,27 @@ def check_weights(cfg):
     return None
 
 
-def render_model(cfg, partition, node, base_port):
+def render_model(cfg, slurm, node, base_port):
     errors = validate(cfg)
     if errors:
         raise SystemExit(f"{cfg['name']}: " + "; ".join(errors))
     spec_path = JOBS / f"{cfg['name']}.json"
     _write(spec_path, json.dumps(serve_spec(cfg, base_port), indent=1))
     s = cfg["slurm"]
-    body = _sbatch_header(cfg["name"], partition, node, s["gpus"], s["cpus"], s["mem"])
-    body += f"""export DLM_SPEC={spec_path}
-# One container on all of the job's GPUs; serve.py slices them per replica.
-exec {ROOT}/scripts/ctr.sh {IMAGES[cfg["engine"]]} --gpus \\
-  env $DLM_ENV DLM_SPEC=$DLM_SPEC python3 {ROOT}/scripts/serve.py
-"""
+    nodes = s.get("nodes", 1)
+    body = _sbatch_header(cfg["name"], slurm, node, s["gpus"], s["cpus"], s["mem"], nodes=nodes)
+    body += f"export DLM_SPEC={spec_path}\n"
+    run = (
+        f"{ROOT}/scripts/ctr.sh {IMAGES[cfg['engine']]} --gpus \\\n"
+        f"  env $DLM_ENV DLM_SPEC=$DLM_SPEC python3 {ROOT}/scripts/serve.py\n"
+    )
+    if nodes == 1:
+        body += f"# One container on all of the job's GPUs; serve.py slices them per replica.\nexec {run}"
+    else:
+        body += f"""# One container per node; rank 0 serves the API, the others run headless engine workers.
+DLM_ENV+=" DLM_MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -1)"
+exec srun --ntasks-per-node=1 --cpus-per-task={s["cpus"]} --gres=gpu:{s["gpus"]} --kill-on-bad-exit=1 \\
+  {run}"""
     _write(JOBS / f"{cfg['name']}.sbatch", body, 0o755)
     return JOBS / f"{cfg['name']}.sbatch"
 
@@ -133,7 +151,10 @@ providers:
     for d in ("plugins", "data", "logs", "provisioning/alerting", "provisioning/plugins"):
         (GATEWAY / "grafana" / d).mkdir(parents=True, exist_ok=True)
 
-    body = _sbatch_header("gateway", stack["partition"], stack.get("node"), cpus=8, mem="32G")
+    # The gateway needs no GPU; it may run elsewhere (gateway.slurm), e.g. a free serial partition.
+    gw_slurm = g.get("slurm") or stack_slurm(stack)
+    gw_node = stack.get("node") if "slurm" not in g else g.get("node")
+    body = _sbatch_header("gateway", gw_slurm, gw_node, cpus=g.get("cpus", 8), mem=g.get("mem", "32G"))
     body += f"""G={GATEWAY}
 for p in {g["port"]} {g["prometheus_port"]} {g["grafana_port"]}; do
   if (exec 3<>/dev/tcp/127.0.0.1/$p) 2>/dev/null; then echo "port $p already in use on $(hostname)"; exit 1; fi
@@ -172,15 +193,16 @@ def render_stack(stack_path):
     # an entry is a config path, or {config: <path>, node: <name|null>} to place it apart (null = any free node)
     entries = [d if isinstance(d, dict) else {"config": d} for d in stack["deployments"]]
     cfgs = [load_yaml(e["config"]) for e in entries]
-    gpus = sum(c["slurm"]["gpus"] for c in cfgs)
+    gpus = sum(c["slurm"]["gpus"] * c["slurm"].get("nodes", 1) for c in cfgs)
+    base_ports = iter(range(30000, 40000, 1000))  # each deployment gets its own port range
     out = [render_gateway(stack, cfgs)]
     warnings = [w for w in (check_weights(c) for c in cfgs) if w]
     for e, c in zip(entries, cfgs, strict=True):
-        out.append(render_model(c, stack["partition"], e.get("node", stack.get("node")), next(BASE_PORTS)))
+        out.append(render_model(c, stack_slurm(stack), e.get("node", stack.get("node")), next(base_ports)))
     return out, gpus, warnings
 
 
-def render_sweep(cfg_path, partition="gpu", node=None):
+def render_sweep(cfg_path, slurm, node=None):
     cfg = load_yaml(cfg_path)
     variants = sweep_variants(cfg)
     d = STATE / "sweeps" / cfg["name"]
@@ -198,7 +220,7 @@ def render_sweep(cfg_path, partition="gpu", node=None):
     _write(d / "plan.json", json.dumps(plan, indent=1, default=str))
     s = cfg["slurm"]
     max_gpus = max([s["gpus"]] + [v["config"]["serving"]["tp"] for v in variants if not v["errors"]])
-    body = _sbatch_header(f"sweep-{cfg['name']}", partition, node, max_gpus, s["cpus"], s["mem"])
+    body = _sbatch_header(f"sweep-{cfg['name']}", slurm, node, max_gpus, s["cpus"], s["mem"])
     body += f'python3 -m dlm.sweep {d}/plan.json "$@"\n'
     _write(d / "sweep.sbatch", body, 0o755)
     return d / "sweep.sbatch", variants, check_weights(cfg)

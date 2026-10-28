@@ -43,8 +43,19 @@ def validate(cfg):
         errors.append(f"engine must be sglang or vllm, got {cfg['engine']}")
     elif not IMAGES[cfg["engine"]].exists():
         errors.append(f"image not imported: {IMAGES[cfg['engine']]}")
-    if s["tp"] * s.get("replicas", 1) > cfg["slurm"]["gpus"]:
-        errors.append(f"tp*replicas = {s['tp'] * s.get('replicas', 1)} > slurm.gpus = {cfg['slurm']['gpus']}")
+    nodes = cfg["slurm"].get("nodes", 1)
+    if s["tp"] * s.get("pp", 1) * s.get("replicas", 1) > cfg["slurm"]["gpus"] * nodes:
+        errors.append(
+            f"tp*pp*replicas = {s['tp'] * s.get('pp', 1) * s.get('replicas', 1)} > "
+            f"slurm.gpus*nodes = {cfg['slurm']['gpus'] * nodes}"
+        )
+    if nodes > 1:
+        if cfg["engine"] != "vllm":
+            errors.append("multi-node (slurm.nodes > 1) is only implemented for vllm")
+        if s.get("replicas", 1) != 1:
+            errors.append("multi-node deployments run one replica")
+        if (s["tp"] * s.get("pp", 1)) % nodes:
+            errors.append(f"tp*pp = {s['tp'] * s.get('pp', 1)} does not split evenly over {nodes} nodes")
     method = s.get("speculative", {}).get("method")
     if s.get("speculative", {}).get("enabled") and method in ("dspark", "dflash") and cfg["engine"] != "sglang":
         errors.append(f"speculative.method {method} is only supported by sglang")

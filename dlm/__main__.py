@@ -1,7 +1,8 @@
 """dlm CLI.
 
 dlm render stacks/b300-pair.yaml   write gateway + model sbatch scripts to state/jobs/
-dlm sweep  configs/<model>.yaml    write a benchmark sweep sbatch to state/sweeps/<model>/
+dlm sweep  configs/<model>.yaml stacks/<stack>.yaml
+                                   write a benchmark sweep sbatch (Slurm settings from the stack)
 dlm status                         gateway endpoint, registered replicas, health
 dlm pick   output/<sweep-run>      re-score a finished sweep (e.g. after changing slo:)
 """
@@ -25,10 +26,12 @@ def cmd_render(stack):
     print(f"API key: {(GATEWAY / 'api_key').relative_to(ROOT)}   then: ./dlm.sh status")
 
 
-def cmd_sweep(cfg):
-    from .render import render_sweep
+def cmd_sweep(cfg, stack):
+    from .config import load_yaml
+    from .render import render_sweep, stack_slurm
 
-    f, variants, warn = render_sweep(cfg)
+    st = load_yaml(stack)
+    f, variants, warn = render_sweep(cfg, stack_slurm(st), st.get("node"))
     if warn:
         print(f"WARNING: {warn}")
     ok = [v for v in variants if not v["errors"]]
