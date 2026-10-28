@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" role="img" aria-label="Demo placeholder">
+  <rect width="960" height="400" rx="16" fill="#0d1117"/>
+  <rect x="24" y="24" width="912" height="352" rx="10" fill="none" stroke="#30363d" stroke-width="2" stroke-dasharray="10 8"/>
+  <text x="480" y="185" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="34" fill="#e6edf3">llm-ops demo</text>
+  <text x="480" y="232" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="18" fill="#8b949e">placeholder: replace assets/demo.svg with a GIF of render → sbatch → status → Grafana</text>
+</svg>
