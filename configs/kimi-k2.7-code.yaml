@@ -20,12 +20,12 @@ serving:
   kv_cache_dtype: fp8             # cookbook pairs fp8 KV with tokenspeed_mla on B300
   mem_fraction: 0.85
   prefix_cache: true
-  chunked_prefill_tokens: 8192
+  chunked_prefill_tokens: 32768   # was 8192: uncached prefill at ~200K ctx took ~30s (4x fewer passes over the KV)
   cpu_kv_offload: false
   speculative:
     enabled: false
   extra_args:
-    sglang: [--trust-remote-code, --attention-backend, tokenspeed_mla, --reasoning-parser, kimi_k2,
+    sglang: [--trust-remote-code, --max-prefill-tokens, "32768", --attention-backend, tokenspeed_mla, --reasoning-parser, kimi_k2,
              --tool-call-parser, kimi_k2]
     vllm: [--trust-remote-code]
 
