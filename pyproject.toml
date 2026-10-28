@@ -3,6 +3,8 @@ name = "dlm"
 version = "0.1.0"
 description = "Controllable LLM serving on Slurm: SGLang/vLLM behind one nginx gateway, with monitoring and benchmark sweeps"
 requires-python = ">=3.10"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
 dependencies = ["pyyaml>=6", "huggingface_hub>=1.0", "requests>=2"]
 
 [project.optional-dependencies]
