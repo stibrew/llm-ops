@@ -116,9 +116,11 @@ def main():
     signal.signal(signal.SIGINT, cleanup)
     ip = node_ip()
     gpus = [g for g in os.environ.get("CUDA_VISIBLE_DEVICES", "").split(",") if g]
-    tp, replicas = spec["tp"], spec["replicas"]
-    if gpus and len(gpus) < tp * replicas:
-        sys.exit(f"need {tp * replicas} GPUs, job has {len(gpus)}: {gpus}")
+    replicas, nnodes = spec["replicas"], spec.get("nnodes", 1)
+    rank = int(os.environ.get("SLURM_PROCID", "0"))  # multi-node: one serve.py per node, rank 0 serves
+    per_replica = spec["tp"] * spec.get("pp", 1) // nnodes  # GPUs per replica on this node
+    if gpus and len(gpus) < per_replica * replicas:
+        sys.exit(f"need {per_replica * replicas} GPUs, job has {len(gpus)}: {gpus}")
 
     metrics_port = free_port(spec["base_port"] + 900)
     srv = ThreadingHTTPServer(("0.0.0.0", metrics_port), GpuMetrics)
@@ -130,15 +132,22 @@ def main():
         port = free_port(spec["base_port"] + r * 10)
         env = dict(os.environ, **spec.get("env", {}))
         if gpus:
-            env["CUDA_VISIBLE_DEVICES"] = ",".join(gpus[r * tp : (r + 1) * tp])
-        cmd = [a.replace("{PORT}", str(port)) for a in spec["cmd"]]
-        logf = open(log_dir / f"{spec['name']}-{job_id}-r{r}.log", "ab")  # noqa: SIM115 - lives as long as the child
+            env["CUDA_VISIBLE_DEVICES"] = ",".join(gpus[r * per_replica : (r + 1) * per_replica])
+        fill = {"{PORT}": str(port), "{NODE_RANK}": str(rank), "{MASTER_ADDR}": os.environ.get("DLM_MASTER_ADDR", "")}
+        cmd = []
+        for a in spec["cmd"]:
+            for k, v in fill.items():
+                a = a.replace(k, v)
+            cmd.append(a)
+        cmd += ["--headless"] if rank else []
+        suffix = f"-n{rank}" if nnodes > 1 else ""
+        logf = open(log_dir / f"{spec['name']}-{job_id}-r{r}{suffix}.log", "ab")  # noqa: SIM115 - lives as long as the child
         log(f"replica {r}: GPUs {env.get('CUDA_VISIBLE_DEVICES', 'all')} port {port}\n  {' '.join(cmd)}")
         children.append(subprocess.Popen(cmd, env=env, stdout=logf, stderr=subprocess.STDOUT, start_new_session=True))
         ports.append(port)
         launched.append(time.time())
 
-    pending = set(range(replicas))
+    pending = set(range(replicas)) if rank == 0 else set()  # headless workers serve no API
     deadline = time.time() + spec.get("startup_timeout_s", 3600)
     while pending:
         for r in list(pending):
