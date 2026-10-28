@@ -99,6 +99,8 @@ def _vllm(cfg):
         "--max-num-batched-tokens",
         str(s["chunked_prefill_tokens"]),
     ]
+    if s.get("load_strategy"):  # e.g. prefetch: page-cache the shards in parallel (network filesystems)
+        cmd += ["--safetensors-load-strategy", s["load_strategy"]]
     if s.get("pp", 1) > 1:
         cmd += ["--pipeline-parallel-size", str(s["pp"])]
     nodes = cfg["slurm"].get("nodes", 1)

@@ -1,0 +1,22 @@
+# GLM-4.7 (2 nodes) and Qwen3.8-Flash-Next (1 node) on Leonardo booster, behind one gateway.
+# Needs the Leonardo site profile: ln -s sites/leonardo.env site.env
+name: leonardo
+slurm:
+  partition: gpu
+  account: my_account
+  qos: debug              # 30 min, 2 jobs: bring-up. Use normal (24 h) for real serving.
+  time: "00:30:00"
+gateway:
+  # Serial nodes are free of charge, reach the compute nodes, and allow 4 h jobs (8 CPUs / 30 GB per user).
+  slurm:
+    partition: serial
+    time: "04:00:00"
+  cpus: 4
+  mem: 12G
+  port: 18080                     # OpenAI-compatible endpoint
+  prometheus_port: 19090
+  grafana_port: 13000
+  api_key: true
+deployments:
+  - configs/qwen3.8-flash-next.yaml
+  - configs/glm-4.7.yaml
