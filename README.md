@@ -29,15 +29,15 @@ PYTHONPATH overlay that `ctr.sh` puts in front of an image's packages, to fix pa
 ## Run
 
 ```bash
-./dlm.sh render stacks/leonardo.yaml         # writes state/jobs/*.sbatch, prints the sbatch commands
+./dlm.sh render stacks/a100-leonardo.yaml # writes state/jobs/*.sbatch, prints the sbatch commands
 sbatch state/jobs/gateway.sbatch             # --time=<walltime> if the stack sets no slurm.time
 sbatch state/jobs/<model>.sbatch
 ./dlm.sh status                              # endpoints, replicas, ssh tunnel command
 ```
 
 A stack's `slurm:` block (partition, account, qos, reservation, time, time_min) applies to every job; `gateway.slurm`
-replaces it for the GPU-less gateway. `stacks/leonardo.yaml` runs GLM-4.7 on two nodes (vLLM TP4 x PP2 over
-`slurm.nodes`) and Qwen3.8-Flash-Next on one; `stacks/b300-pair.yaml` is the older single-cluster form
+replaces it for the GPU-less gateway. `stacks/a100-leonardo.yaml` runs GLM-4.7 on two nodes (vLLM TP4 x PP2 over
+`slurm.nodes`) and MiMo-V2.6-Flash on one; `stacks/b300-dgx.yaml` is the older single-cluster form
 (top-level `partition`/`node`). Gateway state is `state/gateway/`, so one stack runs at a time.
 
 ```bash

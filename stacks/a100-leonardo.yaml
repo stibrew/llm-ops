@@ -1,6 +1,6 @@
 # GLM-4.7 (2 nodes) and MiMo-V2.6-Flash (1 node) on Leonardo booster, behind one gateway.
 # Needs the Leonardo site profile: ln -s sites/leonardo.env site.env
-name: leonardo
+name: a100-leonardo
 slurm:
   partition: boost_usr_prod
   account: euhpc_d30_031
@@ -20,5 +20,5 @@ gateway:
   grafana_port: 13000
   api_key: true
 deployments:
-  - configs/mimo-v2.6-flash-a100.yaml        # replaced configs/qwen3.8-flash-next.yaml
-  - configs/glm-4.7.yaml
+  - configs/mimo-v2.6-flash-a100.yaml        # replaced configs/qwen3.8-flash-next-a100.yaml
+  - configs/glm-4.7-a100.yaml
