@@ -8,6 +8,9 @@ dependencies = ["pyyaml>=6", "huggingface_hub>=1.0", "requests>=2"]
 [project.optional-dependencies]
 dev = ["ruff", "yamllint", "shellcheck-py"]
 
+[tool.setuptools]
+packages = ["dlm"]   # configs/, stacks/, state/ ... are data, not packages
+
 [tool.ruff]
 line-length = 120
 target-version = "py310"
