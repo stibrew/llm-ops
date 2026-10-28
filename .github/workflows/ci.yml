@@ -1,0 +1,99 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e '.[dev]'
+      - run: .githooks/pre-commit         # ruff, ruff format, yamllint, shellcheck, SPDX headers
+      - run: pytest tests
+
+  # End to end on CPU: scripts/serve.py starts vLLM-CPU (Docker) and registers it; the dlm.gateway
+  # watcher renders nginx.conf; nginx (official image, ships njs) routes. Slurm and enroot are bypassed.
+  smoke-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MODEL: Qwen/Qwen2.5-0.5B-Instruct
+      REVISION: 7ae557604adf67be50417f59c2c2f167def9a775
+      SERVED: qwen-smoke
+      VLLM_IMAGE: public.ecr.aws/q9t5s3a7/vllm-cpu-release-repo:v0.29.0
+      NGINX_IMAGE: nginx:1.27.5
+      DLM_NODE_IP: 127.0.0.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e .
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub
+          key: hf-${{ env.MODEL }}-${{ env.REVISION }}
+      - name: Download model (pinned revision)
+        run: python -c "from huggingface_hub import snapshot_download as d; print(d('$MODEL', revision='$REVISION'))" > snapshot.txt
+      - name: Pull images
+        run: docker pull -q "$VLLM_IMAGE" && docker pull -q "$NGINX_IMAGE"
+      - name: Render gateway.json and serve spec
+        run: echo "DLM_SPEC=$(python .github/smoke.py "$SERVED" "$(tail -1 snapshot.txt)" "$VLLM_IMAGE")" >> "$GITHUB_ENV"
+      - name: Start engine via scripts/serve.py and wait for registration
+        run: |
+          nohup python scripts/serve.py > serve.log 2>&1 &
+          pid=$!
+          for _ in $(seq 300); do
+            if ls state/registry/*.json 2>/dev/null; then cat state/registry/*.json; exit 0; fi
+            kill -0 "$pid" 2>/dev/null || break
+            sleep 5
+          done
+          cat serve.log state/logs/*.log
+          exit 1
+      - name: Start gateway watcher and nginx
+        run: |
+          nohup python -m dlm.gateway > gateway.log 2>&1 &
+          for _ in $(seq 30); do grep -q "up_${SERVED//-/_}" state/gateway/nginx.conf 2>/dev/null && break; sleep 1; done
+          cat state/gateway/nginx.conf
+          # --pid host: the watcher HUPs nginx by the pid in nginx.pid
+          docker run -d --name smoke-nginx --network host --pid host --user "$(id -u):$(id -g)" \
+            -v "$PWD:$PWD" --entrypoint nginx "$NGINX_IMAGE" \
+            -e "$PWD/state/gateway/logs/nginx-error.log" -c "$PWD/state/gateway/nginx.conf" -g 'daemon off;'
+          for _ in $(seq 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          sleep 5  # let the watcher pick up nginx-access.log before the first request
+      - name: Chat completion through the gateway
+        run: |
+          KEY=$(cat state/gateway/api_key)
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/v1/models)" = 401
+          curl -sf -H "Authorization: Bearer $KEY" localhost:8080/v1/models
+          curl -sf --max-time 300 -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
+            localhost:8080/v1/chat/completions \
+            -d "{\"model\":\"$SERVED\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hi\"}],\"max_tokens\":8}" \
+            | tee reply.json
+          python -c "import json; assert json.load(open('reply.json'))['choices'][0]['message']['content']"
+      - name: Watcher reports dlm_gateway_requests_total
+        run: |
+          port=$(python -c "import json; print(json.load(open('state/gateway/gateway.json'))['metrics_port'])")
+          for _ in $(seq 20); do
+            curl -s "localhost:$port/metrics" > metrics.txt
+            grep -F "dlm_gateway_requests_total{model=\"$SERVED\",code=\"200\"}" metrics.txt && exit 0
+            sleep 2
+          done
+          cat metrics.txt
+          exit 1
+      - name: Logs
+        if: always()
+        run: |
+          tail -n 50 serve.log gateway.log state/logs/*.log state/gateway/logs/* || true
+          docker logs smoke-nginx 2>&1 | tail -n 20 || true
+      - name: Teardown
+        if: always()
+        run: docker rm -f smoke-engine smoke-nginx || true
