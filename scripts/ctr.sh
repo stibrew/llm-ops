@@ -24,7 +24,7 @@ overlay=${image%.*}.overlay
 
 if [ "${DLM_RUNTIME:-enroot}" = singularity ]; then
   args=(exec --cleanenv --no-home --bind "$ROOT")
-  [ "${DLM_STORE:-$ROOT}" != "$ROOT" ] && args+=(--bind "$DLM_STORE")
+  [[ "${DLM_STORE:-$ROOT}/" != "$ROOT"/* ]] && args+=(--bind "$DLM_STORE")
   for e in "${ctr_env[@]}"; do args+=(--env "$e"); done
   if $gpus; then
     # The job's device cgroup already limits the GPUs; Slurm numbers them from 0 for us.
@@ -67,7 +67,7 @@ if [ "$gpu_ids" != void ]; then
   env_args+=(-e CUDA_VISIBLE_DEVICES="$(seq -s, 0 $((n - 1)))")   # renumbered 0..n-1 inside
 fi
 mounts=(--mount "$ROOT:$ROOT")
-[ "${DLM_STORE:-$ROOT}" != "$ROOT" ] && mounts+=(--mount "$DLM_STORE:$DLM_STORE")
+[[ "${DLM_STORE:-$ROOT}/" != "$ROOT"/* ]] && mounts+=(--mount "$DLM_STORE:$DLM_STORE")
 # enroot waits only 30 s for the shared rootfs lock (held while another job sets up its container,
 # slow across nodes on NFS), so retry that failure. Signals (scancel, sweep stop) are forwarded.
 errf=$(mktemp "$ROOT/tmp/ctr-err.XXXXXX")

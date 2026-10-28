@@ -187,7 +187,7 @@ $ROOT/scripts/ctr.sh {IMAGES["nginx"]} \\
   /usr/sbin/nginx -c $G/nginx.conf -g 'daemon off;' &
 $ROOT/scripts/ctr.sh {IMAGES["prometheus"]} \\
   /bin/prometheus --config.file=$G/prometheus.yml --storage.tsdb.path=$G/prometheus-data \\
-  --storage.tsdb.retention.time=30d --web.listen-address=:{g["prometheus_port"]} --web.enable-lifecycle &
+  --storage.tsdb.retention.time=7d --web.listen-address=:{g["prometheus_port"]} --web.enable-lifecycle &
 $ROOT/scripts/ctr.sh {IMAGES["grafana"]} env \\
   GF_SERVER_HTTP_PORT={g["grafana_port"]} GF_PATHS_DATA=$G/grafana/data GF_PATHS_LOGS=$G/grafana/logs \\
   GF_PATHS_PLUGINS=$G/grafana/plugins GF_PATHS_PROVISIONING=$G/grafana/provisioning \\
