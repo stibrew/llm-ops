@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Build a python overlay for an engine image: <image>.overlay/ is put first on PYTHONPATH by ctr.sh.
 # Fixes packaging bugs without rebuilding the image. Run on a node with internet (login/serial).
 #   scripts/image-overlay.sh <image.sif|.sqsh> <pip requirement>... [-- <extra pip args>]

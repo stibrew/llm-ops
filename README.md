@@ -125,7 +125,31 @@ host against the engine's API (`dlm/evals.py`) and needs the dataset from setup.
 | `templates/` | nginx and njs router, Prometheus config, alert rules |
 | `dashboards/` | Grafana dashboard (`python3 -m dlm.dashboard`) |
 | `tests/` | `.venv/bin/pytest tests` (no GPU, network or weights needed) |
+| `.githooks/` | pre-commit hook: the CI lint and license checks (`git config core.hooksPath .githooks`) |
+| `assets/` | README images |
 | `store/` (`$DLM_STORE`), `state/`, `tmp/`, `output/` | weights, images and datasets; runtime state and secrets; scratch; results (not in git) |
+
+## Models
+
+The code is GPL-3.0-or-later. The models are not: each keeps its own license, so check it before you serve one.
+
+| model | config | license |
+|---|---|---|
+| [DeepSeek-V4.1-Flash](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash) | `deepseek-v4.1-flash-b300` | MIT |
+| [Kimi-K2.7-Code](https://huggingface.co/moonshotai/Kimi-K2.7-Code) | `kimi-k2.7-code-b300` | Modified MIT ¹ |
+| [Kimi-K3](https://huggingface.co/moonshotai/Kimi-K3) | `kimi-k3-b300` | Kimi K3 License ¹ |
+| [MiMo-V2.6-Flash-RL](https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL) | `mimo-v2.6-flash-b300`, `mimo-v2.6-flash-a100` | MIT |
+| [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) | `qwen3.8-27b-b300` | Apache-2.0 |
+| [Qwen3.8-Flash-Next-FP8](https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8) | `qwen3.8-flash-next-a100` | Qwen Community 1.0 |
+| [GLM-4.7-FP8](https://huggingface.co/zai-org/GLM-4.7-FP8) | `glm-4.7-a100` | MIT |
+| [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) | CI smoke test only | Apache-2.0 |
+
+¹ If a product built on it has more than 100M monthly active users or more than US$20M monthly revenue, the
+model's name must be shown prominently in its UI.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md): set-up, the pre-commit hook, and conventions.
 
 ## License
 
@@ -135,4 +159,4 @@ This program is free software: you can redistribute it and/or modify it under th
 License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any
 later version. It is distributed WITHOUT ANY WARRANTY. See [LICENSE](LICENSE) for the full text.
 
-The models you serve with it keep their own licenses. Check each model card.
+Models keep their own licenses (see [Models](#models)).

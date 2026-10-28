@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """dlm CLI.
 
 dlm render stacks/b300-dgx.yaml    write gateway + model sbatch scripts to state/jobs/

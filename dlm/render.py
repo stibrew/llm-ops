@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Render a stack (or a sweep) into ready-to-submit sbatch scripts under state/."""
 
 import json

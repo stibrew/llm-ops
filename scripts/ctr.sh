@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Run a command in a container: ctr.sh <image> [--gpus] <cmd...>
 # Runtime from $DLM_RUNTIME: enroot (<image>.sqsh) or singularity (<image>.sif).
 #
