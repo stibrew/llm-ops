@@ -165,12 +165,14 @@ python3 -m dlm.gateway               # foreground: registry -> nginx/prometheus,
 
 def render_stack(stack_path):
     stack = load_yaml(stack_path)
-    cfgs = [load_yaml(p) for p in stack["deployments"]]
+    # an entry is a config path, or {config: <path>, node: <name|null>} to place it apart (null = any free node)
+    entries = [d if isinstance(d, dict) else {"config": d} for d in stack["deployments"]]
+    cfgs = [load_yaml(e["config"]) for e in entries]
     gpus = sum(c["slurm"]["gpus"] for c in cfgs)
     out = [render_gateway(stack, cfgs)]
     warnings = [w for w in (check_weights(c) for c in cfgs) if w]
-    for c in cfgs:
-        out.append(render_model(c, stack["partition"], stack.get("node"), next(BASE_PORTS)))
+    for e, c in zip(entries, cfgs, strict=True):
+        out.append(render_model(c, stack["partition"], e.get("node", stack.get("node")), next(BASE_PORTS)))
     return out, gpus, warnings
 
 

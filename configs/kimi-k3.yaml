@@ -1,0 +1,53 @@
+# Kimi-K3: 2.8T hybrid MoE VLM (93 layers = 69 KDA linear + 24 MLA, 896 experts), compressed-tensors (1.56 TB).
+# Start point: SGLang cookbook B300 1x8 Unified "Balanced" cell (verified): TP8 + DCP8, the accuracy-preserving
+# default; DCP8 splits the MLA KV across the 8 GPUs instead of replicating it, which is what long context needs.
+# Needs a whole B300 node. DSpark draft only ships from a third party (ModelScope) -> not used.
+name: kimi-k3
+model: moonshotai/Kimi-K3
+revision: f831ab66814297da540d832a5235f8e904f29d06
+served_name: kimi-k3
+
+slurm:
+  gpus: 8
+  cpus: 128
+  mem: 1024G
+
+engine: sglang
+
+serving:
+  tp: 8
+  replicas: 1
+  context_length: 1048576         # model max
+  kv_cache_dtype: auto            # bf16 KV (lossless); fp8 is the cookbook's capacity lever, accuracy-gated
+  mem_fraction: 0.85
+  prefix_cache: true
+  chunked_prefill_tokens: 16384
+  cpu_kv_offload: false
+  speculative:
+    enabled: false
+  extra_args:
+    sglang: [--trust-remote-code, --dcp-size, "8", --reasoning-parser, kimi_k3, --tool-call-parser, kimi_k3]
+    vllm: [--trust-remote-code]
+
+gateway:
+  max_concurrency: null           # null = no gateway cap (engine limits apply)
+
+slo:
+  min_user_tok_s: 30
+  ttft_p95_s: 2.0
+  min_users: 3
+
+bench:
+  concurrency: [1, 3, 8, 16, 32]
+  input_len: 2048
+  output_len: 512
+  prompts_per_level: 8
+  quality:
+    evals: [gsm8k]
+    num_examples: 400
+    max_drop_pct: 1.0
+    extra_args: [--max-tokens, "4096"]
+
+sweep:
+  engine: [sglang]
+  serving.kv_cache_dtype: [auto, fp8]
