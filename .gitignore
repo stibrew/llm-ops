@@ -26,6 +26,7 @@ dist/
 htmlcov/
 
 # --- Secrets and local overrides (never commit)
+/site.env
 .env
 .env.*
 *.pem
