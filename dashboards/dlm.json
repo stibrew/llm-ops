@@ -54,11 +54,80 @@
    }
   },
   {
+   "type": "state-timeline",
+   "title": "Usage scenario (5m window)",
+   "description": "First match wins: idle (no tokens) > capacity-bound (queue > 0 or KV > 90%) > long-context (uncached prompt:output > 10) > agent (prefix hit > 50%) > chat.",
+   "gridPos": {
+    "x": 0,
+    "y": 3,
+    "w": 24,
+    "h": 6
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "((sum by (model) (rate(sglang:prompt_tokens_total{model=~\"$model\"}[5m]) or rate(vllm:prompt_tokens_total{model=~\"$model\"}[5m])) + sum by (model) (rate(sglang:generation_tokens_total{model=~\"$model\"}[5m]) or rate(vllm:generation_tokens_total{model=~\"$model\"}[5m]))) == 0) or (((max by (model) (max_over_time(sglang:num_queue_reqs{model=~\"$model\"}[5m]) or max_over_time(vllm:num_requests_waiting{model=~\"$model\"}[5m]))) > 0 or (max by (model) (max_over_time(sglang:token_usage{model=~\"$model\"}[5m]) or max_over_time(vllm:kv_cache_usage_perc{model=~\"$model\"}[5m]))) > 0.9) * 0 + 4) or ((((sum by (model) (rate(sglang:prompt_tokens_total{model=~\"$model\"}[5m]) or rate(vllm:prompt_tokens_total{model=~\"$model\"}[5m])) - sum by (model) (rate(sglang:cached_tokens_total{model=~\"$model\"}[5m]) or rate(vllm:prefix_cache_hits_total{model=~\"$model\"}[5m]))) / sum by (model) (rate(sglang:generation_tokens_total{model=~\"$model\"}[5m]) or rate(vllm:generation_tokens_total{model=~\"$model\"}[5m]))) > 10) * 0 + 3) or (((sum by (model) (rate(sglang:cached_tokens_total{model=~\"$model\"}[5m]) or rate(vllm:prefix_cache_hits_total{model=~\"$model\"}[5m])) / sum by (model) (rate(sglang:prompt_tokens_total{model=~\"$model\"}[5m]) or rate(vllm:prompt_tokens_total{model=~\"$model\"}[5m]))) > 0.5) * 0 + 2) or (((sum by (model) (rate(sglang:generation_tokens_total{model=~\"$model\"}[5m]) or rate(vllm:generation_tokens_total{model=~\"$model\"}[5m]))) > 0) * 0 + 1)",
+     "legendFormat": "{{model}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "idle",
+         "color": "text",
+         "index": 0
+        },
+        "1": {
+         "text": "chat",
+         "color": "green",
+         "index": 1
+        },
+        "2": {
+         "text": "agent / multi-turn",
+         "color": "blue",
+         "index": 2
+        },
+        "3": {
+         "text": "long-context",
+         "color": "purple",
+         "index": 3
+        },
+        "4": {
+         "text": "capacity-bound",
+         "color": "red",
+         "index": 4
+        }
+       }
+      }
+     ],
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "showValue": "auto",
+    "mergeValues": true,
+    "legend": {
+     "showLegend": false
+    }
+   }
+  },
+  {
    "type": "timeseries",
    "title": "Output tokens/s",
    "gridPos": {
     "x": 0,
-    "y": 3,
+    "y": 9,
     "w": 12,
     "h": 8
    },
@@ -85,7 +154,7 @@
    "title": "Prompt tokens/s",
    "gridPos": {
     "x": 12,
-    "y": 3,
+    "y": 9,
     "w": 12,
     "h": 8
    },
@@ -112,7 +181,7 @@
    "title": "TTFT p50 / p95",
    "gridPos": {
     "x": 0,
-    "y": 11,
+    "y": 17,
     "w": 12,
     "h": 8
    },
@@ -144,7 +213,7 @@
    "title": "Per-user decode speed (1 / ITL p50)",
    "gridPos": {
     "x": 12,
-    "y": 11,
+    "y": 17,
     "w": 12,
     "h": 8
    },
@@ -171,7 +240,7 @@
    "title": "Inter-token latency p95",
    "gridPos": {
     "x": 0,
-    "y": 19,
+    "y": 25,
     "w": 12,
     "h": 8
    },
@@ -198,7 +267,7 @@
    "title": "Running requests",
    "gridPos": {
     "x": 12,
-    "y": 19,
+    "y": 25,
     "w": 12,
     "h": 8
    },
@@ -225,7 +294,7 @@
    "title": "Queued requests",
    "gridPos": {
     "x": 0,
-    "y": 27,
+    "y": 33,
     "w": 12,
     "h": 8
    },
@@ -252,7 +321,7 @@
    "title": "KV cache usage",
    "gridPos": {
     "x": 12,
-    "y": 27,
+    "y": 33,
     "w": 12,
     "h": 8
    },
@@ -279,7 +348,7 @@
    "title": "Prefix cache hit rate",
    "gridPos": {
     "x": 0,
-    "y": 35,
+    "y": 41,
     "w": 12,
     "h": 8
    },
@@ -306,7 +375,7 @@
    "title": "Speculative accept length",
    "gridPos": {
     "x": 12,
-    "y": 35,
+    "y": 41,
     "w": 12,
     "h": 8
    },
@@ -330,10 +399,283 @@
   },
   {
    "type": "timeseries",
-   "title": "GPU utilization",
+   "title": "Prompt : output token ratio (5m)",
    "gridPos": {
     "x": 0,
-    "y": 43,
+    "y": 49,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (model) (rate(sglang:prompt_tokens_total{model=~\"$model\"}[5m]) or rate(vllm:prompt_tokens_total{model=~\"$model\"}[5m])) / sum by (model) (rate(sglang:generation_tokens_total{model=~\"$model\"}[5m]) or rate(vllm:generation_tokens_total{model=~\"$model\"}[5m]))",
+     "legendFormat": "all {{model}}"
+    },
+    {
+     "refId": "B",
+     "expr": "(sum by (model) (rate(sglang:prompt_tokens_total{model=~\"$model\"}[5m]) or rate(vllm:prompt_tokens_total{model=~\"$model\"}[5m])) - sum by (model) (rate(sglang:cached_tokens_total{model=~\"$model\"}[5m]) or rate(vllm:prefix_cache_hits_total{model=~\"$model\"}[5m]))) / sum by (model) (rate(sglang:generation_tokens_total{model=~\"$model\"}[5m]) or rate(vllm:generation_tokens_total{model=~\"$model\"}[5m]))",
+     "legendFormat": "uncached {{model}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Prefix cache hit, token-weighted (5m)",
+   "gridPos": {
+    "x": 12,
+    "y": 49,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (model) (rate(sglang:cached_tokens_total{model=~\"$model\"}[5m]) or rate(vllm:prefix_cache_hits_total{model=~\"$model\"}[5m])) / sum by (model) (rate(sglang:prompt_tokens_total{model=~\"$model\"}[5m]) or rate(vllm:prompt_tokens_total{model=~\"$model\"}[5m]))",
+     "legendFormat": "{{model}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Prompt length p50 / p95",
+   "gridPos": {
+    "x": 0,
+    "y": 57,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "histogram_quantile(0.5, sum by (le, model) (rate(sglang:prompt_tokens_histogram_bucket{model=~\"$model\"}[5m]) or rate(vllm:request_prompt_tokens_bucket{model=~\"$model\"}[5m])))",
+     "legendFormat": "p50 {{model}}"
+    },
+    {
+     "refId": "B",
+     "expr": "histogram_quantile(0.95, sum by (le, model) (rate(sglang:prompt_tokens_histogram_bucket{model=~\"$model\"}[5m]) or rate(vllm:request_prompt_tokens_bucket{model=~\"$model\"}[5m])))",
+     "legendFormat": "p95 {{model}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Context fill: prompt length / max context (5m)",
+   "gridPos": {
+    "x": 12,
+    "y": 57,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "histogram_quantile(0.5, sum by (le, model) (rate(sglang:prompt_tokens_histogram_bucket{model=~\"$model\"}[5m]) or rate(vllm:request_prompt_tokens_bucket{model=~\"$model\"}[5m]))) / max by (model) (dlm_model_context_length{model=~\"$model\"})",
+     "legendFormat": "p50 {{model}}"
+    },
+    {
+     "refId": "B",
+     "expr": "histogram_quantile(0.99, sum by (le, model) (rate(sglang:prompt_tokens_histogram_bucket{model=~\"$model\"}[5m]) or rate(vllm:request_prompt_tokens_bucket{model=~\"$model\"}[5m]))) / max by (model) (dlm_model_context_length{model=~\"$model\"})",
+     "legendFormat": "p99 {{model}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "SLO: share of requests with TTFT <= 2.0s / per-token <= 0.03s (5m)",
+   "gridPos": {
+    "x": 0,
+    "y": 65,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (model) (rate(sglang:time_to_first_token_seconds_bucket{le=\"2.0\",model=~\"$model\"}[5m]) or rate(vllm:time_to_first_token_seconds_bucket{le=\"2.0\",model=~\"$model\"}[5m])) / sum by (model) (rate(sglang:time_to_first_token_seconds_count{model=~\"$model\"}[5m]) or rate(vllm:time_to_first_token_seconds_count{model=~\"$model\"}[5m]))",
+     "legendFormat": "TTFT ok {{model}}"
+    },
+    {
+     "refId": "B",
+     "expr": "sum by (model) (rate(sglang:request_time_per_output_token_seconds_bucket{le=\"0.03\",model=~\"$model\"}[5m]) or rate(vllm:request_time_per_output_token_seconds_bucket{le=\"0.03\",model=~\"$model\"}[5m])) / sum by (model) (rate(sglang:request_time_per_output_token_seconds_count{model=~\"$model\"}[5m]) or rate(vllm:request_time_per_output_token_seconds_count{model=~\"$model\"}[5m]))",
+     "legendFormat": "speed ok {{model}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "SLO goodput: req/s meeting both (upper bound)",
+   "gridPos": {
+    "x": 12,
+    "y": 65,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "((sum by (model) (rate(sglang:time_to_first_token_seconds_bucket{le=\"2.0\",model=~\"$model\"}[5m]) or rate(vllm:time_to_first_token_seconds_bucket{le=\"2.0\",model=~\"$model\"}[5m])) / sum by (model) (rate(sglang:time_to_first_token_seconds_count{model=~\"$model\"}[5m]) or rate(vllm:time_to_first_token_seconds_count{model=~\"$model\"}[5m]))) <= (sum by (model) (rate(sglang:request_time_per_output_token_seconds_bucket{le=\"0.03\",model=~\"$model\"}[5m]) or rate(vllm:request_time_per_output_token_seconds_bucket{le=\"0.03\",model=~\"$model\"}[5m])) / sum by (model) (rate(sglang:request_time_per_output_token_seconds_count{model=~\"$model\"}[5m]) or rate(vllm:request_time_per_output_token_seconds_count{model=~\"$model\"}[5m]))) or (sum by (model) (rate(sglang:request_time_per_output_token_seconds_bucket{le=\"0.03\",model=~\"$model\"}[5m]) or rate(vllm:request_time_per_output_token_seconds_bucket{le=\"0.03\",model=~\"$model\"}[5m])) / sum by (model) (rate(sglang:request_time_per_output_token_seconds_count{model=~\"$model\"}[5m]) or rate(vllm:request_time_per_output_token_seconds_count{model=~\"$model\"}[5m])))) * sum by (model) (rate(sglang:e2e_request_latency_seconds_count{model=~\"$model\"}[5m]) or rate(vllm:e2e_request_latency_seconds_count{model=~\"$model\"}[5m]))",
+     "legendFormat": "goodput {{model}}"
+    },
+    {
+     "refId": "B",
+     "expr": "sum by (model) (rate(sglang:e2e_request_latency_seconds_count{model=~\"$model\"}[5m]) or rate(vllm:e2e_request_latency_seconds_count{model=~\"$model\"}[5m]))",
+     "legendFormat": "all {{model}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Replica startup time (launch -> healthy)",
+   "gridPos": {
+    "x": 0,
+    "y": 73,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "dlm_replica_startup_seconds{model=~\"$model\"}",
+     "legendFormat": "{{model}} r{{replica}} job {{job}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Gateway responses by HTTP status (req/s)",
+   "gridPos": {
+    "x": 12,
+    "y": 73,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (model, code) (rate(dlm_gateway_requests_total{model=~\"$model\"}[5m]))",
+     "legendFormat": "{{model}} {{code}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Rejected requests: 4xx / 5xx share (5m)",
+   "gridPos": {
+    "x": 0,
+    "y": 81,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "(sum by (model) (rate(dlm_gateway_requests_total{model=~\"$model\",code=~\"4..\"}[5m])) / sum by (model) (rate(dlm_gateway_requests_total{model=~\"$model\"}[5m]))) or (max by (model) (dlm_model_context_length{model=~\"$model\"}) * 0)",
+     "legendFormat": "{{model}} 4xx"
+    },
+    {
+     "refId": "B",
+     "expr": "(sum by (model) (rate(dlm_gateway_requests_total{model=~\"$model\",code=~\"5..\"}[5m])) / sum by (model) (rate(dlm_gateway_requests_total{model=~\"$model\"}[5m]))) or (max by (model) (dlm_model_context_length{model=~\"$model\"}) * 0)",
+     "legendFormat": "{{model}} 5xx"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "GPU utilization",
+   "gridPos": {
+    "x": 12,
+    "y": 81,
     "w": 12,
     "h": 8
    },
@@ -359,8 +701,8 @@
    "type": "timeseries",
    "title": "GPU memory used",
    "gridPos": {
-    "x": 12,
-    "y": 43,
+    "x": 0,
+    "y": 89,
     "w": 12,
     "h": 8
    },
@@ -386,8 +728,8 @@
    "type": "timeseries",
    "title": "GPU power",
    "gridPos": {
-    "x": 0,
-    "y": 51,
+    "x": 12,
+    "y": 89,
     "w": 12,
     "h": 8
    },
@@ -413,8 +755,8 @@
    "type": "timeseries",
    "title": "GPU temperature",
    "gridPos": {
-    "x": 12,
-    "y": 51,
+    "x": 0,
+    "y": 97,
     "w": 12,
     "h": 8
    },
