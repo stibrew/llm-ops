@@ -7,7 +7,7 @@
 # --- Scratch: enroot rootfs/caches, pip cache, download logs
 /tmp/
 
-# --- Upstream llm-d checkout (reference only)
+# --- Local reference material (llm-d checkout, notes): kept out of the repo
 /hints/
 
 # --- Python
@@ -26,6 +26,7 @@ dist/
 htmlcov/
 
 # --- Secrets and local overrides (never commit)
+/site.env
 .env
 .env.*
 *.pem
@@ -42,7 +43,7 @@ slurm-*.out
 .vscode/
 .DS_Store
 
-# --- Local notes and results (not needed to run anything)
+# --- Local notes and results (not needed to run anything; README images live in assets/)
 /INSPIRATION.md
 /docs/
 /output/

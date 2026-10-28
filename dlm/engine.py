@@ -1,6 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Translate the engine-neutral `serving:` block into SGLang / vLLM command lines.
 
-The returned argv contains the literal placeholder {PORT}; serve.py fills it per replica.
+The returned argv contains the literal placeholder {PORT}; serve.py fills it per replica. Multi-node vLLM
+commands also carry {NODE_RANK} and {MASTER_ADDR}, filled per node (non-zero ranks add --headless).
 """
 
 import json
@@ -98,6 +100,13 @@ def _vllm(cfg):
         "--max-num-batched-tokens",
         str(s["chunked_prefill_tokens"]),
     ]
+    if s.get("load_strategy"):  # e.g. prefetch: page-cache the shards in parallel (network filesystems)
+        cmd += ["--safetensors-load-strategy", s["load_strategy"]]
+    if s.get("pp", 1) > 1:
+        cmd += ["--pipeline-parallel-size", str(s["pp"])]
+    nodes = cfg["slurm"].get("nodes", 1)
+    if nodes > 1:  # vLLM's own multi-node launcher (no Ray): one process tree per node
+        cmd += ["--nnodes", str(nodes), "--node-rank", "{NODE_RANK}", "--master-addr", "{MASTER_ADDR}"]
     if s.get("ep"):
         cmd += ["--enable-expert-parallel"]
     if s.get("kv_cache_dtype", "auto") == "fp8":

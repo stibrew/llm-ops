@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Gateway watcher: registry/*.json -> nginx.conf + /v1/models + Prometheus targets.
 
 Runs on the host inside the gateway Slurm job (stdlib only). Every few seconds it health-checks

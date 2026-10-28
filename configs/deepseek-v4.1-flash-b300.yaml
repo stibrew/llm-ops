@@ -1,7 +1,7 @@
 # DeepSeek-V4.1-Flash: 763B MoE (384 experts, top-6), released FP8 dense + FP4 experts (510 GB), vision.
 # Start point: SGLang cookbook B300 single-node "low-latency" cell (verified): TP4 EP4 + DSpark.
 # DSpark is the model's own bundled speculative draft (no MTP/EAGLE path for this model).
-name: deepseek-v4.1-flash
+name: deepseek-v4.1-flash-b300
 model: deepseek-ai/DeepSeek-V4.1-Flash
 revision: 314113f8a7dadb388215396ba5fbee2c610a04d6
 served_name: deepseek-v4.1-flash
@@ -43,8 +43,8 @@ bench:
   input_len: 2048
   output_len: 512
   prompts_per_level: 8
-  quality:                        # sglang.test.run_eval (built into the image), greedy decoding
-    evals: [gsm8k]                # mmlu needs the sgl-eval package, which the official image does not ship
+  quality:                        # dlm/evals.py via the OpenAI API, greedy decoding
+    evals: [gsm8k]                # only gsm8k is implemented (dlm/evals.py)
     num_examples: 400
     max_drop_pct: 1.0
     extra_args: [--chat-template-kwargs, '{"thinking": false}', --max-tokens, "1024"]
