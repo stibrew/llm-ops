@@ -34,5 +34,23 @@ if [ "$gpus" != void ]; then
   n=$(tr ',' '\n' <<<"$gpus" | wc -l)
   env_args+=(-e CUDA_VISIBLE_DEVICES="$(seq -s, 0 $((n - 1)))")   # renumbered 0..n-1 inside
 fi
-# exec: signals (scancel, sweep stop) go straight to the container process
-exec enroot start "${env_args[@]}" --mount "$ROOT:$ROOT" "$name" "$@"
+# enroot waits only 30 s for the shared rootfs lock (held while another job sets up its container,
+# slow across nodes on NFS), so retry that failure. Signals (scancel, sweep stop) are forwarded.
+errf=$(mktemp "$ROOT/tmp/ctr-err.XXXXXX")
+trap 'rm -f "$errf"' EXIT
+for attempt in 1 2 3 4 5; do
+  : >"$errf"
+  enroot start "${env_args[@]}" --mount "$ROOT:$ROOT" "$name" "$@" 2> >(tee "$errf" >&2) &
+  pid=$!
+  trap 'kill -TERM $pid 2>/dev/null' TERM INT
+  rc=0
+  while :; do
+    wait $pid && rc=0 || rc=$?
+    kill -0 $pid 2>/dev/null || break   # wait was interrupted by a forwarded signal; keep waiting
+  done
+  trap - TERM INT
+  grep -q 'Could not acquire rootfs lock' "$errf" || exit $rc
+  echo "ctr.sh: rootfs lock busy (attempt $attempt), retrying" >&2
+  sleep $((RANDOM % 20 + 10))
+done
+exit $rc
