@@ -1,16 +1,18 @@
 # Models on B300 nodes behind one gateway (dgx11 unless an entry names its own node).
 name: b300-pair
 partition: hackathon
-node: dgx11                       # all jobs (gateway + models) pinned here
+node: dgx11                       # gateway and models pin here unless an entry sets its own node
 gateway:
   port: 18080                     # OpenAI-compatible endpoint
   prometheus_port: 19090
   grafana_port: 13000
   api_key: true                   # generate a bearer key (state/<stack>/api_key)
 deployments:
-  # - configs/qwen3.8-27b.yaml     # offline: its GPUs went to kimi
-  - config: configs/deepseek-v4.1-flash.yaml  # offline: 8-GPU user quota, K3 needs all 8
-  - config: configs/kimi-k2.7-code.yaml       # offline: 8-GPU user quota, K3 needs all 8
-  # - configs/mimo-v2.6-flash.yaml   # offline: its GPUs went to kimi
-  # - config: configs/kimi-k3.yaml   # needs a whole node: any free one, same gateway
+  - configs/deepseek-v4.1-flash.yaml          # 4 GPUs on dgx11
+  - config: configs/kimi-k2.7-code.yaml       # 4 GPUs on any free node
     node: null
+  # Offline. Each user may hold at most 8 GPUs in total, so only 8 GPUs' worth runs at once.
+  # - configs/qwen3.8-27b.yaml                # 2 GPUs
+  # - configs/mimo-v2.6-flash.yaml            # 2 GPUs
+  # - config: configs/kimi-k3.yaml            # 8 GPUs: a whole node; ~45 min cold start (1.56 TB weights)
+  #   node: null
