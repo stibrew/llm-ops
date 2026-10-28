@@ -11,9 +11,11 @@ import re
 import signal
 import string
 import sys
+import threading
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import GATEWAY, REGISTRY, ROOT
 
@@ -146,6 +148,18 @@ def reload_nginx():
         return False  # nginx not started yet; it reads the current file when it starts
 
 
+def context_length(e):
+    """Max context the engine reports (/v1/models max_model_len: SGLang and vLLM), or None."""
+    try:
+        with urllib.request.urlopen(f"http://{e['ip']}:{e['port']}/v1/models", timeout=3) as r:
+            return json.load(r)["data"][0].get("max_model_len")
+    except Exception:
+        return None
+
+
+ctx_cache = {}  # (ip, port, job_id) -> max_model_len; asked once per replica
+
+
 def tick(pool, first_unhealthy):
     settings = json.loads((GATEWAY / "gateway.json").read_text())  # re-read: cap/key changes apply live
     entries = read_registry()
@@ -161,6 +175,18 @@ def tick(pool, first_unhealthy):
             f.unlink(missing_ok=True)
             first_unhealthy.pop(f, None)
             print(f"[gateway] removed stale {f.name}", flush=True)
+    new = [e for e in live if (e["ip"], e["port"], e["job_id"]) not in ctx_cache]
+    for e, n in zip(new, pool.map(context_length, new), strict=True):
+        if n:
+            ctx_cache[(e["ip"], e["port"], e["job_id"])] = n
+    with counts_lock:
+        gauges.clear()
+        for e in live:
+            labels = f'model="{e["served_name"]}",replica="{e["replica"]}",job="{e["job_id"]}"'
+            if n := ctx_cache.get((e["ip"], e["port"], e["job_id"])):
+                gauges.append(("dlm_model_context_length", labels, n))
+            if e.get("startup_s") is not None:
+                gauges.append(("dlm_replica_startup_seconds", labels, e["startup_s"]))
     changed = {p for p, text in render(settings, live).items() if write_if_changed(p, text)}
     if GATEWAY / "nginx.conf" in changed:
         names = sorted({e["served_name"] for e in live})
@@ -171,10 +197,60 @@ def tick(pool, first_unhealthy):
         )
 
 
+LOG_TAIL = re.compile(r'"([^"]*)" (\d{3})$')  # ... "<model>" <status> (log_format dlm)
+counts, counts_lock = {}, threading.Lock()
+gauges = []  # (name, labels, value) per live replica, refreshed every tick
+
+
+def count_requests(log):
+    """Follow nginx-access.log from its end (like tail -F) and count requests per (model, status)."""
+    f, ino = None, None
+    while True:
+        try:
+            st = log.stat()
+            if f is None or st.st_ino != ino or st.st_size < f.tell():  # new, rotated or truncated
+                if f:
+                    f.close()
+                f, ino = open(log), st.st_ino  # noqa: SIM115 - kept open while following
+                if not counts:
+                    f.seek(0, os.SEEK_END)  # don't count history from before this watcher started
+            for line in f:
+                if m := LOG_TAIL.search(line.rstrip("\n")):
+                    key = (m.group(1) or "none", m.group(2))
+                    with counts_lock:
+                        counts[key] = counts.get(key, 0) + 1
+        except OSError:
+            pass
+        time.sleep(2)
+
+
+class Metrics(BaseHTTPRequestHandler):
+    def do_GET(self):
+        with counts_lock:
+            rows, gs = sorted(counts.items()), list(gauges)
+        body = "# TYPE dlm_gateway_requests_total counter\n" + "".join(
+            f'dlm_gateway_requests_total{{model="{m}",code="{c}"}} {n}\n' for (m, c), n in rows
+        )
+        body += "".join(f"{name}{{{labels}}} {v}\n" for name, labels, v in gs)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; version=0.0.4")
+        self.end_headers()
+        self.wfile.write(body.encode())
+
+    def log_message(self, *a):
+        pass
+
+
 def main():
     for d in ("run", "logs", "targets"):
         (GATEWAY / d).mkdir(parents=True, exist_ok=True)
     REGISTRY.mkdir(parents=True, exist_ok=True)
+    port = json.loads((GATEWAY / "gateway.json").read_text()).get("metrics_port")
+    if port and "--once" not in sys.argv:
+        threading.Thread(target=count_requests, args=(GATEWAY / "logs" / "nginx-access.log",), daemon=True).start()
+        srv = ThreadingHTTPServer(("0.0.0.0", port), Metrics)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        print(f"[gateway] request metrics on :{port}", flush=True)
     first_unhealthy = {}
     with ThreadPoolExecutor(16) as pool:
         tick(pool, first_unhealthy)

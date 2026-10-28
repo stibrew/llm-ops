@@ -16,6 +16,9 @@ scrape_configs:
     file_sd_configs:
       - files: [${gateway}/targets/gpus.json]
         refresh_interval: 10s
+  - job_name: gateway                 # per-model request counts by HTTP status (dlm/gateway.py)
+    static_configs:
+      - targets: ["127.0.0.1:${metrics_port}"]
   - job_name: prometheus
     static_configs:
       - targets: ["127.0.0.1:${prometheus_port}"]
