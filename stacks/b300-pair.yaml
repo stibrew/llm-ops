@@ -1,4 +1,4 @@
-# Two models on one B300 node behind one gateway.
+# Models on B300 nodes behind one gateway (dgx11 unless an entry names its own node).
 name: b300-pair
 partition: hackathon
 node: dgx11                       # all jobs (gateway + models) pinned here
@@ -8,6 +8,9 @@ gateway:
   grafana_port: 13000
   api_key: true                   # generate a bearer key (state/<stack>/api_key)
 deployments:
-  - configs/qwen3.8-27b.yaml
-  - configs/deepseek-v4.1-flash.yaml
-  - configs/mimo-v2.6-flash.yaml
+  # - configs/qwen3.8-27b.yaml     # offline: its GPUs went to kimi
+  - config: configs/deepseek-v4.1-flash.yaml  # offline: 8-GPU user quota, K3 needs all 8
+  - config: configs/kimi-k2.7-code.yaml       # offline: 8-GPU user quota, K3 needs all 8
+  # - configs/mimo-v2.6-flash.yaml   # offline: its GPUs went to kimi
+  # - config: configs/kimi-k3.yaml   # needs a whole node: any free one, same gateway
+    node: null

@@ -1,0 +1,53 @@
+# Kimi-K2.7-Code: 1T MoE (384 experts, 64 heads, MLA), INT4 experts via compressed-tensors (595 GB), vision.
+# Start point: SGLang cookbook B300 recipe (tokenspeed_mla attention + fp8 KV), but TP4 like its GB300 cell
+# (same 288 GB/GPU) instead of TP8, so it shares the node. No MTP layers -> no speculative decoding.
+name: kimi-k2.7-code
+model: moonshotai/Kimi-K2.7-Code
+revision: 74797c9c62378b951a1f6fcf5c4631024e9b8bef
+served_name: kimi-k2.7-code
+
+slurm:
+  gpus: 4
+  cpus: 64
+  mem: 512G
+
+engine: sglang
+
+serving:
+  tp: 4
+  replicas: 1
+  context_length: 262144          # model max
+  kv_cache_dtype: fp8             # cookbook pairs fp8 KV with tokenspeed_mla on B300
+  mem_fraction: 0.85
+  prefix_cache: true
+  chunked_prefill_tokens: 8192
+  cpu_kv_offload: false
+  speculative:
+    enabled: false
+  extra_args:
+    sglang: [--trust-remote-code, --attention-backend, tokenspeed_mla, --reasoning-parser, kimi_k2,
+             --tool-call-parser, kimi_k2]
+    vllm: [--trust-remote-code]
+
+gateway:
+  max_concurrency: null           # null = no gateway cap (engine limits apply)
+
+slo:
+  min_user_tok_s: 30
+  ttft_p95_s: 2.0
+  min_users: 3
+
+bench:
+  concurrency: [1, 3, 8, 16, 32]
+  input_len: 2048
+  output_len: 512
+  prompts_per_level: 8
+  quality:
+    evals: [gsm8k]
+    num_examples: 400
+    max_drop_pct: 1.0
+    extra_args: [--max-tokens, "4096"]
+
+sweep:
+  engine: [sglang]
+  serving.kv_cache_dtype: [auto, fp8]
