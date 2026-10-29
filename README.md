@@ -6,6 +6,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/stibrew/llm-ops/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/stibrew/llm-ops/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="License: GPL v3+" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg"></a>
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue.svg">
   <img alt="Engines" src="https://img.shields.io/badge/engines-SGLang%20%7C%20vLLM-orange.svg">
@@ -13,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/demo.svg" alt="llm-ops demo: render, submit, status, Grafana" width="800">
+  <img src="assets/demo.gif" alt="llm-ops demo: render, submit, status, chat with Kimi-K3" width="800">
 </p>
 
 ## Features
@@ -41,6 +42,14 @@ client ──> nginx gateway (routes on "model", optional per-model cap, API key
 
 Each engine job registers its replicas in `state/registry/`. The gateway watcher health-checks them and rewrites
 nginx and Prometheus targets live, so models come and go without restarting the gateway.
+
+## Monitoring
+
+Prometheus and Grafana come up with the gateway. The dashboard is generated from `dlm/dashboard.py`.
+
+<p align="center">
+  <img src="assets/grafana.png" alt="Grafana dashboard: throughput, TTFT, KV cache and decode speed for Kimi-K3" width="800">
+</p>
 
 ## Quick start
 
