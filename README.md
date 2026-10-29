@@ -6,6 +6,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/stibrew/llm-ops/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/stibrew/llm-ops/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="License: GPL v3+" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg"></a>
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue.svg">
   <img alt="Engines" src="https://img.shields.io/badge/engines-SGLang%20%7C%20vLLM-orange.svg">
