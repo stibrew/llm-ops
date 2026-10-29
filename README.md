@@ -42,6 +42,14 @@ client ──> nginx gateway (routes on "model", optional per-model cap, API key
 Each engine job registers its replicas in `state/registry/`. The gateway watcher health-checks them and rewrites
 nginx and Prometheus targets live, so models come and go without restarting the gateway.
 
+## Monitoring
+
+Prometheus and Grafana come up with the gateway. The dashboard is generated from `dlm/dashboard.py`.
+
+<p align="center">
+  <img src="assets/grafana.png" alt="Grafana dashboard: throughput, TTFT, KV cache and decode speed for Kimi-K3" width="800">
+</p>
+
 ## Quick start
 
 **1. Set up** (once per cluster)
