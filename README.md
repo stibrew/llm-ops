@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/demo.svg" alt="llm-ops demo: render, submit, status, Grafana" width="800">
+  <img src="assets/demo.gif" alt="llm-ops demo: render, submit, status, chat with Kimi-K3" width="800">
 </p>
 
 ## Features
