@@ -4,12 +4,12 @@ name: a100-leonardo
 slurm:
   partition: gpu
   account: my_account
-  # Budget exhausted: only lowprio (12 h max wall, priority 0) is accepted; debug (30 min) for bring-up.
+  # Placeholders: set your own partition, account and QoS (e.g. a short debug QoS for bring-up).
   qos: lowprio
-  # The day's reservation (08:00-22:00 so far, name changes daily): set it here or pass it at submit time
+  # Optional reservation: set it here or pass it at submit time
   # with sbatch --reservation=<name>. A job in it must end by the reservation's EndTime.
   # reservation: my_reservation
-  time: "12:00:00"                # lowprio MaxWall
+  time: "12:00:00"                # the QoS max wall
   time_min: "02:00:00"            # lets Slurm shrink the job to fit what is left of the reservation
 gateway:
   # Inherits the slurm block above so it lives as long as the models; serial is free but caps at 4 h.
