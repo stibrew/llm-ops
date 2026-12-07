@@ -16,9 +16,9 @@ def test_leonardo(store):
     gw, mimo, glm = files
     h = headers(glm)
     for line in (
-        "#SBATCH --partition=boost_usr_prod",
-        "#SBATCH --account=euhpc_d30_031",
-        "#SBATCH --qos=qos_lowprio",
+        "#SBATCH --partition=gpu",
+        "#SBATCH --account=my_account",
+        "#SBATCH --qos=lowprio",
         "#SBATCH --time=12:00:00",
         "#SBATCH --time-min=02:00:00",
         "#SBATCH --nodes=2",
@@ -34,7 +34,7 @@ def test_leonardo(store):
     assert "#SBATCH --nodes=1" in headers(mimo)
     # gateway: no slurm block of its own, so it inherits the stack's and outlives no model
     gh = headers(gw)
-    assert "#SBATCH --partition=boost_usr_prod" in gh and "#SBATCH --time=12:00:00" in gh
+    assert "#SBATCH --partition=gpu" in gh and "#SBATCH --time=12:00:00" in gh
     assert "#SBATCH --cpus-per-task=4" in gh and "#SBATCH --mem=12G" in gh
     assert not any("--gres" in line for line in gh)
     spec = json.loads((render.JOBS / "glm-4.7-a100.json").read_text())
@@ -47,10 +47,10 @@ def test_b300_legacy(store):
     files, gpus, _ = render_stack("stacks/b300-dgx.yaml")
     assert gpus == 8
     gw, ds, kimi = files
-    assert "#SBATCH --partition=hackathon" in headers(ds)
-    assert "#SBATCH --nodelist=dgx11" in headers(ds)
+    assert "#SBATCH --partition=gpu" in headers(ds)
+    assert "#SBATCH --nodelist=gpu01" in headers(ds)
     assert not any("--nodelist" in line for line in headers(kimi))  # node: null -> any free node
-    assert "#SBATCH --nodelist=dgx11" in headers(gw)
+    assert "#SBATCH --nodelist=gpu01" in headers(gw)
     assert not any("--time" in line for line in headers(ds))
     assert "Wall time is yours" in ds.read_text()
 
@@ -69,8 +69,8 @@ def test_sweep(store):
 
 
 def test_reservation(store):
-    h = render._sbatch_header("x", {"partition": "p", "qos": "qos_lowprio", "reservation": "s_tra_ncc2"}, None)
-    assert "#SBATCH --reservation=s_tra_ncc2" in h and "#SBATCH --qos=qos_lowprio" in h
+    h = render._sbatch_header("x", {"partition": "p", "qos": "lowprio", "reservation": "my_reservation"}, None)
+    assert "#SBATCH --reservation=my_reservation" in h and "#SBATCH --qos=lowprio" in h
     assert "--reservation" not in render._sbatch_header("x", {"partition": "p"}, None)
 
 
